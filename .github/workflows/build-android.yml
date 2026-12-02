@@ -4,48 +4,49 @@ name: Build Agricultural Android test APK
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Checkout private project
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
 
       - name: Verify and unpack source archive
-        shell: bash
         run: |
           shopt -s nullglob
           archives=(./Agricultural_Flutter_v0.7.0*.zip)
           if [ "${#archives[@]}" -ne 1 ]; then
-              echo "Expected exactly one project ZIP"
-              ls -lb
-              exit 1
+            echo "Expected exactly one project ZIP"
+            ls -lb
+            exit 1
           fi
           archive="${archives[0]}"
-          echo "Found archive: $archive"
           echo "427d263e3382ae225efc670560d2b8db65dd39223c6595090b0d8d1feedecb47  $archive" | sha256sum -c -
           mkdir source
           unzip -q "$archive" -d source
           test -f source/tools/build_candidate.py
-              - name: Fix backup regression tests
-        shell: bash
+
+      - name: Fix backup regression tests
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("source/test/backup_test.dart")
-          code = p.read_text(encoding="utf-8")
+          p = Path('source/test/backup_test.dart')
+          code = p.read_text(encoding='utf-8')
           old = "db.insert('surveys',{})"
           new = "db.rawInsert('INSERT INTO surveys DEFAULT VALUES')"
-          assert code.count(old) == 2
-          p.write_text(code.replace(old, new), encoding="utf-8")
-          print("Both backup test insert statements corrected.")
+          assert code.count(old) == 2, 'Unexpected test source'
+          p.write_text(code.replace(old, new), encoding='utf-8')
+          print('Both backup test insert statements corrected.')
           PY
 
       - name: Configure Java and Flutter
-        shell: bash
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
@@ -53,7 +54,6 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
       - name: Prepare Flutter Android tools
-        shell: bash
         run: |
           flutter --version
           flutter config --no-analytics
@@ -65,7 +65,7 @@ jobs:
 
       - name: Save build logs and APK
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: agriculture-build-evidence
           path: source/build_evidence/
