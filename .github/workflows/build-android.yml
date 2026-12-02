@@ -1,8 +1,9 @@
 name: Build Agricultural Android test APK
-on:
-  workflow_dispatch:
+"on": [push, workflow_dispatch]
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -12,6 +13,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+
       - name: Verify and unpack source archive
         shell: bash
         run: |
@@ -20,23 +22,27 @@ jobs:
           mkdir source
           unzip -q "$archive" -d source
           test -f source/tools/build_candidate.py
-      - name: Configure Java and official Flutter SDK
+
+      - name: Configure Java and Flutter
         shell: bash
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
           git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
       - name: Prepare Flutter Android tools
         shell: bash
         run: |
           flutter --version
           flutter config --no-analytics
           flutter precache --android
+
       - name: Analyze test build and verify APK
         working-directory: source
         run: python3 tools/build_candidate.py
-      - name: Save build logs and verified test APK if generated
+
+      - name: Save build logs and APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
