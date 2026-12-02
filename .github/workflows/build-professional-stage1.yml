@@ -1,0 +1,616 @@
+name: Agriculture Professional Stage 1
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Verify original source
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          archives=(./Agricultural_Flutter_v0.7.0*.zip)
+          if [ "${#archives[@]}" -ne 1 ]; then
+            echo "Expected exactly one original source ZIP"
+            exit 1
+          fi
+          archive="${archives[0]}"
+          echo "427d263e3382ae225efc670560d2b8db65dd39223c6595090b0d8d1feedecb47  $archive" | sha256sum -c -
+          mkdir source
+          unzip -q "$archive" -d source
+
+      - name: Upgrade backup and restore
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path('source/lib/backup_repository.dart')
+          s = p.read_text(encoding='utf-8')
+
+          start = s.index('  Future<void> _replace(')
+          end = s.index('  Future<void> preflight(', start)
+
+          replacement = r'''
+            Future<void> _replace(
+              DatabaseExecutor tx,
+              BackupSnapshot snapshot, {
+              bool preserveSequence = false,
+            }) async {
+              var stage = 'BAK-107-READ';
+
+              try {
+                final previousSequences = <String, int>{};
+
+                if (preserveSequence) {
+                  for (final row in await tx.query('sqlite_sequence')) {
+                    final name = row['name'] as String;
+                    if (sequenceTables.contains(name)) {
+                      final seq = row['seq'];
+                      if (seq is! int || seq < 0) {
+                        throw const FormatException('Invalid sequence');
+                      }
+                      previousSequences[name] = seq;
+                    }
+                  }
+                }
+
+                for (final table in backupTables.reversed) {
+                  stage = 'BAK-106-DELETE-$table';
+                  await tx.delete(table);
+                }
+
+                for (final table in backupTables) {
+                  stage = 'BAK-106-INSERT-$table';
+                  for (final row in snapshot.tables[table]!) {
+                    await tx.insert(table, row);
+                  }
+                }
+
+                stage = 'BAK-107-RESET';
+                await tx.execute('DELETE FROM sqlite_sequence');
+
+                for (final name in {
+                  ...snapshot.sequences.keys,
+                  ...previousSequences.keys,
+                }) {
+                  stage = 'BAK-107-WRITE-$name';
+
+                  if (!sequenceTables.contains(name)) {
+                    throw const FormatException('Invalid sequence table');
+                  }
+
+                  final saved = snapshot.sequences[name] ?? 0;
+                  final previous = previousSequences[name] ?? 0;
+
+                  await tx.execute(
+                    'INSERT INTO sqlite_sequence(name,seq) VALUES(?,?)',
+                    [name, saved > previous ? saved : previous],
+                  );
+                }
+
+                for (final table in backupTables) {
+                  stage = 'BAK-108-COUNT-$table';
+                  final rows = await tx.rawQuery(
+                    'SELECT COUNT(*) AS n FROM $table',
+                  );
+
+                  if (rows.single['n'] != snapshot.tables[table]!.length) {
+                    throw const FormatException('Row count mismatch');
+                  }
+                }
+
+                stage = 'BAK-108-INTEGRITY';
+                await checkDb(tx);
+
+              } catch (error) {
+                throw FormatException(
+                  'تعذر استكمال العملية ($stage). '
+                  'نوع الخطأ: ${error.runtimeType}',
+                );
+              }
+            }
+          '''
+
+          s = s[:start] + replacement + s[end:]
+
+          old = 'Future<void> restore(BackupSnapshot snapshot)=>db.transaction((tx)=>_replace(tx,snapshot,preserveSequence:true));'
+
+          new = r'''
+            Future<void> restore(BackupSnapshot snapshot) async {
+              try {
+                await db.transaction(
+                  (tx) => _replace(
+                    tx,
+                    snapshot,
+                    preserveSequence: true,
+                  ),
+                );
+              } on FormatException {
+                rethrow;
+              } catch (error) {
+                throw FormatException(
+                  'تعذر إتمام معاملة الاستعادة '
+                  '(BAK-109-TRANSACTION). '
+                  'نوع الخطأ: ${error.runtimeType}',
+                );
+              }
+            }
+          '''
+
+          assert s.count(old) == 1, 'Unexpected restore implementation'
+          s = s.replace(old, new)
+          p.write_text(s, encoding='utf-8')
+          print('Backup repository upgraded.')
+          PY
+
+      - name: Upgrade regression tests
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path('source/test/backup_test.dart')
+          s = p.read_text(encoding='utf-8')
+
+          old = "db.insert('surveys',{})"
+          new = "db.rawInsert('INSERT INTO surveys DEFAULT VALUES')"
+
+          assert s.count(old) == 2
+          s = s.replace(old, new)
+
+          s = "import 'dart:io';\n" + s
+
+          assert 'late Database db;' in s
+          s = s.replace(
+              'late Database db;',
+              'late Database db;\n late Directory tempDir;'
+          )
+
+          old = 'db=await openDatabase(inMemoryDatabasePath,'
+          assert s.count(old) == 1
+
+          s = s.replace(
+              old,
+              "tempDir=await Directory.systemTemp.createTemp('agri_backup_');\n"
+              "  db=await openDatabase('${tempDir.path}/test.sqlite',"
+          )
+
+          old = 'tearDown(()async{await db.close();});'
+          assert s.count(old) == 1
+
+          s = s.replace(
+              old,
+              'tearDown(()async{'
+              'await db.close();'
+              'await tempDir.delete(recursive:true);'
+              '});'
+          )
+
+          p.write_text(s, encoding='utf-8')
+          print('Persistent database regression tests ready.')
+          PY
+
+      - name: Upgrade application dashboard
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path('source/lib/main.dart')
+          s = p.read_text(encoding='utf-8')
+
+          marker = 'class ModuleHome extends StatelessWidget {'
+          assert s.count(marker) == 1
+          start = s.index(marker)
+
+          dashboard = r'''
+          class ModuleHome extends StatefulWidget {
+            final SurveyRepository repo;
+
+            const ModuleHome({
+              super.key,
+              required this.repo,
+            });
+
+            @override
+            State<ModuleHome> createState() => _ModuleHomeState();
+          }
+
+          class _ModuleHomeState extends State<ModuleHome> {
+            late Future<List<int>> summary;
+
+            @override
+            void initState() {
+              super.initState();
+              summary = loadSummary();
+            }
+
+            Future<List<int>> loadSummary() async {
+              return widget.repo.db.transaction((tx) async {
+                final queries = [
+                  "SELECT COUNT(*) AS n FROM farmers",
+                  "SELECT COUNT(*) AS n FROM surveys WHERE status='approved'",
+                  "SELECT COUNT(*) AS n FROM surveys WHERE status='draft'",
+                  "SELECT COUNT(*) AS n FROM technical_reports WHERE status='approved'",
+                  "SELECT COUNT(*) AS n FROM technical_reports WHERE status='draft'",
+                ];
+
+                final result = <int>[];
+
+                for (final sql in queries) {
+                  final rows = await tx.rawQuery(sql);
+                  result.add((rows.single['n'] as num).toInt());
+                }
+
+                return result;
+              });
+            }
+
+            Future<void> refresh() async {
+              if (!mounted) return;
+              setState(() {
+                summary = loadSummary();
+              });
+              try {
+                await summary;
+              } catch (_) {
+                // FutureBuilder displays loading errors.
+              }
+            }
+
+            Future<void> open(Widget page) async {
+              await Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => page,
+                ),
+              );
+
+              if (mounted) await refresh();
+            }
+
+            Widget metric(
+              String label,
+              int value,
+              IconData icon,
+            ) {
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Column(
+                    children: [
+                      Icon(icon, color: Colors.white70),
+                      const SizedBox(height: 6),
+                      Text(
+                        '$value',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            Widget module(
+              String title,
+              String subtitle,
+              IconData icon,
+              Widget page,
+            ) {
+              final colors = Theme.of(context).colorScheme;
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                elevation: 0,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(12),
+                  leading: CircleAvatar(
+                    radius: 26,
+                    backgroundColor: colors.primaryContainer,
+                    foregroundColor: colors.onPrimaryContainer,
+                    child: Icon(icon),
+                  ),
+                  title: Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  subtitle: Text(subtitle),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => open(page),
+                ),
+              );
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              final repo = widget.repo;
+              final reports = ReportRepository(repo.db);
+
+              return Scaffold(
+                appBar: AppBar(
+                  title: const Text('النظام الزراعي'),
+                  actions: [
+                    IconButton(
+                      tooltip: 'تحديث',
+                      onPressed: refresh,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
+                body: SafeArea(
+                  child: RefreshIndicator(
+                    onRefresh: refresh,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: const Color(0xff245b3d),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(
+                                    Icons.eco_outlined,
+                                    color: Colors.white,
+                                    size: 32,
+                                  ),
+                                  SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      'لوحة المعلومات الزراعية',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 21,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'إدارة المسح والتنمية والأنشطة الميدانية',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                              const Divider(color: Colors.white24),
+                              FutureBuilder<List<int>>(
+                                future: summary,
+                                builder: (context, snapshot) {
+                                  if (snapshot.hasError) {
+                                    return const Text(
+                                      'تعذر تحميل المؤشرات',
+                                      style: TextStyle(color: Colors.white),
+                                    );
+                                  }
+
+                                  if (snapshot.connectionState ==
+                                      ConnectionState.waiting) {
+                                    return const LinearProgressIndicator();
+                                  }
+
+                                  final values = snapshot.data;
+                                  if (values == null) {
+                                    return const SizedBox.shrink();
+                                  }
+
+                                  return Column(
+                                    children: [
+                                      Row(
+                                        children: [
+                                          metric('سجلات المزارعين', values[0],
+                                              Icons.people_outline),
+                                          metric('الاستمارات المعتمدة', values[1],
+                                              Icons.assignment_turned_in_outlined),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Row(
+                                        children: [
+                                          metric('التقارير المعتمدة', values[3],
+                                              Icons.description_outlined),
+                                          metric('إجمالي المسودات',
+                                              values[2] + values[4],
+                                              Icons.edit_note),
+                                        ],
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'وحدات النظام',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        module(
+                          'المسح الزراعي',
+                          'إدارة الاستمارات الزراعية',
+                          Icons.assignment_outlined,
+                          SurveyHome(repo: repo),
+                        ),
+                        module(
+                          'سجل المزارعين',
+                          'استعراض بيانات المزارعين',
+                          Icons.people_outline,
+                          FarmersPage(repo: repo),
+                        ),
+                        module(
+                          'التقارير الفنية',
+                          'الأنشطة الميدانية والصور وPDF',
+                          Icons.description_outlined,
+                          ReportsPage(repo: reports),
+                        ),
+                        module(
+                          'التقارير الشهرية والإحصائيات',
+                          'المؤشرات والتقارير وتصدير Excel',
+                          Icons.bar_chart,
+                          StatisticsPage(
+                            repo: StatisticsRepository(repo.db),
+                          ),
+                        ),
+                        module(
+                          'إدارة البيانات',
+                          'النسخ الاحتياطي المشفر والاستعادة',
+                          Icons.backup_outlined,
+                          BackupPage(
+                            repo: BackupRepository(repo.db),
+                          ),
+                        ),
+                        module(
+                          'إعدادات المكتب',
+                          'الشعارات والترويسات والمسؤولون',
+                          Icons.settings_outlined,
+                          OfficePage(repo: reports),
+                        ),
+                        const Card(
+                          child: Padding(
+                            padding: EdgeInsets.all(14),
+                            child: Text(
+                              'نسخة تطوير — المرحلة الأولى. '
+                              'تعمل دون إنترنت. '
+                              'استخدم بيانات وهمية فقط؛ '
+                              'قاعدة البيانات المحلية غير مشفرة.',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+          }
+          '''
+
+          s = s[:start] + dashboard
+
+          old = 'inputDecorationTheme:const InputDecorationTheme(border:OutlineInputBorder(),filled:true)),'
+          assert s.count(old) == 1
+
+          new = """
+          inputDecorationTheme:InputDecorationTheme(
+            border:OutlineInputBorder(
+              borderRadius:BorderRadius.circular(14),
+            ),
+            filled:true,
+            contentPadding:const EdgeInsets.symmetric(
+              horizontal:16,vertical:14,
+            ),
+          )),
+          themeMode:ThemeMode.system,
+          darkTheme:ThemeData(
+            useMaterial3:true,
+            colorScheme:ColorScheme.fromSeed(
+              seedColor:const Color(0xff478653),
+              brightness:Brightness.dark,
+            ),
+          ),
+          """
+
+          s = s.replace(old, new)
+          p.write_text(s, encoding='utf-8')
+          print('Professional dashboard implemented.')
+          PY
+
+      - name: Clarify statistics
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path('source/lib/statistics_pages.dart')
+          s = p.read_text(encoding='utf-8')
+
+          old = 'بيانات المسح: أحدث استمارة معتمدة لكل مزارع حتى نهاية الشهر، حسب تاريخ تسجيلها. النتائج حية وليست أرشيفًا ثابتًا.'
+
+          new = 'تحتسب هذه الإحصائيات أحدث استمارة معتمدة لكل مزارع حتى نهاية الشهر. المسودات غير محتسبة، وقد تختلف أعداد المزارعين عن سجل المزارعين الرئيسي. النتائج حية وليست أرشيفًا ثابتًا.'
+
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, new), encoding='utf-8')
+
+          print('Statistics explanation upgraded.')
+          PY
+
+      - name: Package upgraded source
+        run: |
+          python3 - <<'PY'
+          import shutil
+          shutil.make_archive(
+              'Agricultural_Professional_Stage1_Source',
+              'zip',
+              root_dir='source'
+          )
+          PY
+
+      - name: Upload upgraded source
+        uses: actions/upload-artifact@v6
+        with:
+          name: agriculture-professional-stage1-source
+          path: Agricultural_Professional_Stage1_Source.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Configure Flutter and Java
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare Android tools
+        run: |
+          flutter --version
+          flutter config --no-analytics
+          flutter precache --android
+
+      - name: Analyze test and build APK
+        working-directory: source
+        run: python3 tools/build_candidate.py
+
+      - name: Upload APK and test evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: agriculture-professional-stage1-build
+          path: source/build_evidence/
+          if-no-files-found: warn
+          retention-days: 14
