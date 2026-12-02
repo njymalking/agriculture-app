@@ -30,6 +30,19 @@ jobs:
           mkdir source
           unzip -q "$archive" -d source
           test -f source/tools/build_candidate.py
+              - name: Fix backup regression tests
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/test/backup_test.dart")
+          code = p.read_text(encoding="utf-8")
+          old = "db.insert('surveys',{})"
+          new = "db.rawInsert('INSERT INTO surveys DEFAULT VALUES')"
+          assert code.count(old) == 2
+          p.write_text(code.replace(old, new), encoding="utf-8")
+          print("Both backup test insert statements corrected.")
+          PY
 
       - name: Configure Java and Flutter
         shell: bash
