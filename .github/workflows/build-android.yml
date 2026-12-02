@@ -1,1 +1,46 @@
-
+name: Build Agricultural Android test APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout private project
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and unpack source archive
+        shell: bash
+        run: |
+          archive=Agricultural_Flutter_v0.7.0_Build_Candidate.zip
+          echo "427d263e3382ae225efc670560d2b8db65dd39223c6595090b0d8d1feedecb47  $archive" | sha256sum -c -
+          mkdir source
+          unzip -q "$archive" -d source
+          test -f source/tools/build_candidate.py
+      - name: Configure Java and official Flutter SDK
+        shell: bash
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Prepare Flutter Android tools
+        shell: bash
+        run: |
+          flutter --version
+          flutter config --no-analytics
+          flutter precache --android
+      - name: Analyze test build and verify APK
+        working-directory: source
+        run: python3 tools/build_candidate.py
+      - name: Save build logs and verified test APK if generated
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agriculture-build-evidence
+          path: source/build_evidence/
+          if-no-files-found: warn
+          retention-days: 7
