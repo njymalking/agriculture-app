@@ -17,7 +17,15 @@ jobs:
       - name: Verify and unpack source archive
         shell: bash
         run: |
-          archive=Agricultural_Flutter_v0.7.0_Build_Candidate.zip
+          shopt -s nullglob
+          archives=(./Agricultural_Flutter_v0.7.0*.zip)
+          if [ "${#archives[@]}" -ne 1 ]; then
+              echo "Expected exactly one project ZIP"
+              ls -lb
+              exit 1
+          fi
+          archive="${archives[0]}"
+          echo "Found archive: $archive"
           echo "427d263e3382ae225efc670560d2b8db65dd39223c6595090b0d8d1feedecb47  $archive" | sha256sum -c -
           mkdir source
           unzip -q "$archive" -d source
