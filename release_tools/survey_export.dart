@@ -29,7 +29,18 @@ class SurveyExcelData {
       for(final f in fields) r['v_'+f.key],
       r['other_count'],r['farmer_id'],r['status']=='approved'?'معتمدة':'مسودة',r['created_at']],
   ];
+  List<List<Object?>> referenceMatrix(List<Map<String,Object?>> data){
+    return [
+      ['رقم البند','البيان',for(final r in data) (r['v_4']??'مزارع').toString()+' — '+(r['farmer_id']??r['v_1']).toString()],
+      for(final f in fields)[f.key=='irrigation'?null:int.parse(f.key),f.label,for(final r in data)r['v_'+f.key]],
+      [null,'عدد الثروة الحيوانية الأخرى (إضافي)',for(final r in data)r['other_count']],
+      [null,'معرف المزارع',for(final r in data)r['farmer_id']],
+      [null,'حالة الاستمارة',for(final r in data)r['status']=='approved'?'معتمدة':'مسودة'],
+      [null,'تاريخ التسجيل (UTC)',for(final r in data)r['created_at']],
+    ];
+  }
   Map<String,List<List<Object?>>> monthlySheets(String period)=> {
+    'التقرير الشهري التفصيلي':referenceMatrix(farmers),
     'بيانات مزارعي الشهر':table(farmers),
     'استمارات الشهر':table(rows),
     'نطاق بيانات المزارعين':[
@@ -38,6 +49,7 @@ class SurveyExcelData {
       ['عدد الاستمارات خلال الشهر',rows.length],
       ['آلية الاختيار','صف لكل مزارع: أحدث استمارة معتمدة داخل الشهر، وإلا أحدث مسودة. جميع الاستمارات بما فيها المسودات في الورقة الثانية.'],
       ['النطاق','جميع المحافظات والمديريات؛ مرشحات الإحصائيات لا تؤثر على أوراق بيانات المزارعين.'],
+      ['تنسيق التقرير','الورقة الأولى: البنود الأصلية في الصفوف ولكل مزارع عمود مستقل. الورقة الثانية: صف لكل مزارع للفرز والتصفية.'],
       ['التاريخ','الشهر حسب تاريخ تسجيل الاستمارة بالتوقيت المحلي؛ لا يوجد حقل تاريخ زيارة مستقل.'],
       ['الخصوصية','يتضمن الملف أسماء وأرقام هواتف؛ Excel غير مشفر. احفظه في مكان موثوق.'],
     ],
