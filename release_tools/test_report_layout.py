@@ -28,7 +28,8 @@ def case(page, folder, count, mode):
     vals = dict(status='approved',activity_date='2026-01-01',governorate='محافظة اختبار',district='مديرية اختبار',description='نشاط اصطناعي لاختبار الطباعة',indicator='اختبار',unit='هكتار',achieved=3)
     payload = dict(values=vals, images=[dict(src=png(w,h),caption=f'صورة اختبار {i+1}') for i,(w,h) in enumerate(dims)])
     html = folder/f'{mode}-{count}.html'
-    html.write_text(TEMPLATE.replace('__REPORT_JSON__',json.dumps(payload,ensure_ascii=False)),encoding='utf-8')
+    people=['مزارع اختبار '+str(i+1) for i in range(23)] if mode=='mixed' and count==3 else []
+    html.write_text(TEMPLATE.replace('__BENEFICIARY_NAMES__',json.dumps(people,ensure_ascii=False)).replace('__REPORT_JSON__',json.dumps(payload,ensure_ascii=False)),encoding='utf-8')
     page.goto(html.as_uri(),wait_until='load')
     page.wait_for_function('window.reportReady === true', timeout=20000)
     result = page.evaluate("""() => {
@@ -37,6 +38,8 @@ def case(page, folder, count, mode):
         rows:rows.map(r=>({n:r.children.length,mid: r.getBoundingClientRect().x+r.getBoundingClientRect().width/2, boxes:[...r.children].map(c=>({x:c.getBoundingClientRect().x,w:c.getBoundingClientRect().width})), imgs:[...r.querySelectorAll('img')].map(i=>({w:i.getBoundingClientRect().width,h:i.getBoundingClientRect().height,nw:i.naturalWidth,nh:i.naturalHeight}))})),
         footer: [...document.querySelectorAll('.footer')].map(f=>f.textContent)};
     }""")
+    assert page.locator('.beneficiary-name').count()==len(people)
+    if people: assert page.locator('.beneficiary-name').last.inner_text().endswith(people[-1])
     assert sum(r['n'] for r in result['rows']) == count, result
     assert [r['n'] for r in result['rows']] == [2]*(count//2)+([1] if count%2 else []),result
     for row in result['rows']:

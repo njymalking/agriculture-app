@@ -11,7 +11,10 @@ for kind in ('monthly','individual'):
     with ZipFile(path) as z: assert z.testzip() is None
 m=load_workbook(out/'monthly_sample.xlsx')
 i=load_workbook(out/'individual_sample.xlsx')
-assert len(m.sheetnames)==8 and len(i.sheetnames)==2
+assert len(m.sheetnames)==9 and len(i.sheetnames)==2
+assert m['مستفيدو الأنشطة الفنية'].max_row==3
+assert m['مستفيدو الأنشطة الفنية']['K2'].value=='أول'
+assert m['مستفيدو الأنشطة الفنية']['K3'].value=='ثان'
 assert m.sheetnames[0]=='التقرير الشهري التفصيلي'
 a=m.worksheets[0]; b=i.worksheets[0]
 assert (a.max_row,a.max_column)==(52,4)

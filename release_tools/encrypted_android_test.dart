@@ -7,6 +7,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:agriculture_field/database.dart';
+import 'package:agriculture_field/beneficiaries.dart';
 import 'package:agriculture_field/backup_repository.dart';
 
 void main() {
@@ -18,7 +19,7 @@ void main() {
     final oldPath=p.join(dir.path,'agriculture_v1.sqlite');
     final old=await openDatabase(oldPath,version:1,singleInstance:false,
         onConfigure:(d)=>d.execute('PRAGMA foreign_keys=ON'),
-        onCreate:(d,_) async {for(final sql in statements)await d.execute(sql);});
+        onCreate:(d,_) async {for(final sql in statements.where((s)=>s!=addBeneficiaryColumn))await d.execute(sql);});
     await old.insert('surveys',{'id':3});
     await old.insert('surveys',{'id':20});
     await old.delete('surveys',where:'id=?',whereArgs:[20]);
@@ -30,6 +31,7 @@ void main() {
       final encrypted=await openAgricultureDatabase(pass,directory:dir.path);
       try {
         expect(await File(oldPath).exists(),isFalse);
+        expect((await encrypted.rawQuery('PRAGMA table_info(technical_reports)')).any((r)=>r['name']==beneficiaryColumn),isTrue);
         expect((await encrypted.query('surveys')).single['id'],3);
         expect((await encrypted.query('report_attachments')).single['content'],orderedEquals(bytes));
         expect(await encrypted.rawInsert('INSERT INTO surveys DEFAULT VALUES'),21);

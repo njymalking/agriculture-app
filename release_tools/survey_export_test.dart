@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:agriculture_field/beneficiaries.dart';
+import 'package:agriculture_field/report_repository.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -46,8 +48,9 @@ void main(){
     expect(data.farmers.first['v_13'],0);
     expect(data.farmers.first['v_19'],isNull);
     final snap=StatisticsSnapshot(filter,[],[],[],0,0,DateTime(2026,12,31));
-    final parts=statisticsWorkbookParts(snap,extraSheets:data.monthlySheets(filter.period));
-    expect(parts.length,13);
+    await ReportRepository(db).save({'activity_date':'2026-12-16','governorate':'اختبار','district':'مديرية اختبار','description':'تدريب تجريبي','indicator':'تدريب','unit':'عدد','achieved':'1'},[],approved:true,beneficiaryIds:[a,b]);
+    final parts=statisticsWorkbookParts(snap,extraSheets:{...data.monthlySheets(filter.period),...await monthlyBeneficiarySheets(db,filter)});
+    expect(parts.length,14);
     expect(parts['xl/workbook.xml'],contains('بيانات مزارعي الشهر'));
     expect(parts['xl/worksheets/sheet2.xml'],contains('0771234567'));
     expect(parts['xl/worksheets/sheet3.xml'],isNot(contains('خارج الشهر')));
