@@ -167,6 +167,60 @@ def backup_repo(s):
 
 ''' +s[end:]
 
+
+def backup_limits(s):
+    # Twenty-four accepted 500 KB attachments can exceed the old 10 MB raw cap.
+    s=replace(s,'const maxBackupPayload = 16*1024*1024;','const maxBackupPayload = 20*1024*1024;')
+    s=replace(s,'const _maxRawBytes = 10*1024*1024;','const _maxRawBytes = 14*1024*1024;')
+    return s
+
+def local_statistics_dates(s):
+    # Align cumulative month-end cutoffs with monthly survey exports in device-local time.
+    if s.count('date(s.created_at)') != 3 or s.count('date(n.created_at)') != 3:
+        raise RuntimeError('Unexpected statistics date-query anchors')
+    return s.replace('date(s.created_at)', "date(s.created_at,'localtime')").replace('date(n.created_at)', "date(n.created_at,'localtime')")
+
+def backup_capacity_test(s):
+    anchor=" test('unknown schema rejected',()async{"
+    if s.count(anchor) != 1:
+        raise RuntimeError('Unexpected backup test insertion point')
+    test_code=""" test('all 24 maximum-size report attachments fit in a backup',()async{
+  final reportId=await db.insert('technical_reports',{'status':'draft'});
+  final image=Uint8List(500000);
+  for(var i=0;i<24;i++){
+   await db.insert('report_attachments',{
+    'report_id':reportId,'sort_order':i+1,'file_name':'evidence-\$i.png',
+    'mime_type':'image/png','content':image,
+   });
+  }
+  final bytes=await repo.snapshot();
+  expect(bytes.length,isLessThanOrEqualTo(maxBackupPayload));
+  final decoded=await repo.decode(bytes);
+  expect(decoded.tables['report_attachments']!.length,24);
+  expect((decoded.tables['report_attachments']!.first['content'] as Uint8List).length,500000);
+ });
+"""
+    return s.replace(anchor,test_code+anchor,1)
+
+def local_timezone_test(s):
+    if "test_local_month_cutoff_uses_yemen_local_time" in s:
+        raise RuntimeError('Timezone regression test already exists')
+    s=s.replace('import sqlite3, unittest','import sqlite3, unittest, os, time')
+    anchor=' def test_farmer_dedup_and_cutoff(self):'
+    if s.count(anchor)!=1:
+        raise RuntimeError('Unexpected statistics test insertion point')
+    code=""" def test_local_month_cutoff_uses_yemen_local_time(self):
+  # 22:00 UTC on Nov 30 is 01:00 on Dec 1 in Yemen.
+  self.db.execute("INSERT INTO surveys(id,farmer_id,location_id,farmer_name,holding_area,area_unit,status,created_at) VALUES(8,4,1,'د',100,'هكتار','approved','2026-11-30 22:00:00')")
+  self.assertEqual(self.query('summary')[0]['farmer_count'],3)
+"""
+    s=s.replace(anchor,code+anchor,1)
+    anchor=' def setUp(self):\n'
+    if s.count(anchor)!=1:
+        raise RuntimeError('Unexpected Python test setup anchor')
+    s=s.replace(anchor," def setUp(self):\n  os.environ['TZ']='Asia/Aden'\n  if hasattr(time,'tzset'): time.tzset()\n",1)
+    return s
+
 def theme(s):
     # Stage1's dark theme was missing the matching input decoration.
     s=replace(s, 'brightness:Brightness.dark,\n  ),', '''brightness:Brightness.dark,
@@ -184,6 +238,10 @@ if __name__=='__main__':
     edit('assets/report_template.html',template)
     edit('lib/backup_page.dart',backup)
     edit('lib/backup_repository.dart',backup_repo)
+    edit('lib/backup_repository.dart',backup_limits)
+    edit('assets/stats_queries.json',local_statistics_dates)
+    edit('test/backup_test.dart',backup_capacity_test)
+    edit('tools/test_statistics.py',local_timezone_test)
     edit('lib/main.dart',theme)
     edit('pubspec.yaml',lambda s:replace(s,'dev_dependencies:\n','dev_dependencies:\n  integration_test:\n    sdk: flutter\n'))
     import shutil
