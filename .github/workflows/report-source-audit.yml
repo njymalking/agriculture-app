@@ -1,0 +1,70 @@
+name: Agriculture report source audit
+
+on:
+  push:
+    branches:
+      - fix/backup-timezone-v1.0.4
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repair branch
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Extract and collect report implementation
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="Agricultural_Flutter_v0.7.0_Build_Candidate-1.zip"
+          test -f "$archive"
+          mkdir -p source audit
+          unzip -q "$archive" -d source
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+
+          roots = [Path("source")]
+          wanted = {
+              "report_repository.dart",
+              "report_pages.dart",
+              "report_export.dart",
+              "report_docx.dart",
+              "MainActivity.kt",
+              "report_template.html",
+              "pubspec.yaml",
+              "QA_ACCEPTANCE.md",
+              "RELEASE_STATUS.md",
+          }
+          out = Path("audit")
+          copied = []
+          for root in roots:
+              for p in root.rglob("*"):
+                  if p.is_file() and (
+                      p.name in wanted
+                      or ("report" in p.name.lower() and p.suffix in {".dart", ".kt", ".html"})
+                      or (p.name.endswith("_test.dart") and "report" in p.read_text(errors="ignore")[:4000].lower())
+                  ):
+                      rel = p.relative_to(root)
+                      target = out / rel
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(p, target)
+                      copied.append(str(rel))
+          if not any(Path(x).name == "report_repository.dart" for x in copied):
+              raise SystemExit("report_repository.dart was not found in the source archive")
+          print("\n".join(sorted(copied)))
+          PY
+
+      - name: Upload report source audit
+        uses: actions/upload-artifact@v6
+        with:
+          name: agriculture-report-source-audit
+          path: audit/
+          if-no-files-found: error
+          retention-days: 7
