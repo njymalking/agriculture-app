@@ -11,6 +11,10 @@ name: Agriculture v1.0.0 candidate
 permissions:
   contents: read
 
+concurrency:
+  group: agriculture-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
 defaults:
   run:
     shell: bash
@@ -18,7 +22,7 @@ defaults:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 70
 
     steps:
       - name: Checkout project
@@ -579,6 +583,20 @@ jobs:
       - name: Apply candidate fixes
         run: python3 release_tools/apply_candidate.py
 
+      - name: Test report layout and PDF pagination
+        run: |
+          python3 -m venv "$RUNNER_TEMP/report-test"
+          "$RUNNER_TEMP/report-test/bin/pip" install playwright==1.51.0 pypdf==5.4.0
+          "$RUNNER_TEMP/report-test/bin/python" release_tools/test_report_layout.py
+
+      - name: Upload report layout evidence
+        uses: actions/upload-artifact@v6
+        with:
+          name: agriculture-v1-rc-report-qa
+          path: report_qa/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Package candidate source
         run: |
           python3 -c "import shutil; shutil.make_archive('Agricultural_v1.0.0_RC_source', 'zip', root_dir='source')"
@@ -607,6 +625,22 @@ jobs:
       - name: Test and build original contract
         working-directory: source
         run: python3 tools/build_candidate.py
+
+      - name: Verify full restore on native Android SQLite
+        working-directory: source
+        run: |
+          set -euo pipefail
+          sdkmanager "system-images;android-34;google_apis;x86_64" "platform-tools" "emulator"
+          echo no | avdmanager create avd --force --name agri_ci --package "system-images;android-34;google_apis;x86_64"
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd agri_ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/agri-emulator.log" 2>&1 &
+          emu_pid=$!
+          trap 'adb -s emulator-5554 emu kill || true; kill "$emu_pid" || true' EXIT
+          timeout 300 adb -s emulator-5554 wait-for-device
+          timeout 300 bash -c 'until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)" = 1 ]; do sleep 3; done'
+          set -o pipefail
+          flutter test integration_test/restore_android_test.dart -d emulator-5554 2>&1 | tee build_evidence/android_restore_test.log
 
       - name: Build optimized ARM64 test APK
         working-directory: source

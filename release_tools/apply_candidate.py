@@ -50,7 +50,14 @@ function gallery(f){
 }
 function fitRow(row,cap){
   for(const img of row.querySelectorAll('img')){
-    img.style.maxHeight=cap+'px';
+    const box=img.parentElement, css=getComputedStyle(box);
+    const width=Math.max(1,Math.floor(box.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight))-1);
+    const ratio=img.naturalWidth/img.naturalHeight;
+    if(!(ratio>0))throw Error('Image dimensions unavailable');
+    const w=Math.min(width,Math.max(1,cap)*ratio);
+    img.style.maxHeight='none';
+    img.style.width=w+'px';
+    img.style.height=(w/ratio)+'px';
   }
 }
 function contentRoom(f,g){
@@ -178,4 +185,8 @@ if __name__=='__main__':
     edit('lib/backup_page.dart',backup)
     edit('lib/backup_repository.dart',backup_repo)
     edit('lib/main.dart',theme)
+    edit('pubspec.yaml',lambda s:replace(s,'dev_dependencies:\n','dev_dependencies:\n  integration_test:\n    sdk: flutter\n'))
+    import shutil
+    (root/'integration_test').mkdir(exist_ok=True)
+    shutil.copy2(Path(__file__).with_name('restore_android_test.dart'),root/'integration_test/restore_android_test.dart')
     print('Release-candidate fixes applied; not production approved.')

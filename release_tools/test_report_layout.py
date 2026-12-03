@@ -1,0 +1,62 @@
+"""Chromium print-layout regression tests using only synthetic data."""
+import base64
+import json
+import shutil
+import struct
+import tempfile
+import zlib
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from pypdf import PdfReader
+
+ROOT = Path(__file__).resolve().parent.parent
+TEMPLATE = (ROOT/'source/assets/report_template.html').read_text(encoding='utf-8')
+OUT = ROOT/'report_qa'
+OUT.mkdir(exist_ok=True)
+
+def png(w,h):
+    def chunk(tag,data):
+        return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
+    body = b'\x89PNG\r\n\x1a\n'
+    body += chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))
+    body += chunk(b'IDAT',zlib.compress((b'\x00'+b'\x70\x95\x64'*w)*h))
+    body += chunk(b'IEND',b'')
+    return 'data:image/png;base64,'+base64.b64encode(body).decode()
+
+def case(page, folder, count, mode):
+    dims = [(800,450)]*count if mode=='wide' else [(80,140) if i%2 else (200,100) for i in range(count)]
+    vals = dict(status='approved',activity_date='2026-01-01',governorate='محافظة اختبار',district='مديرية اختبار',description='نشاط اصطناعي لاختبار الطباعة',indicator='اختبار',unit='هكتار',achieved=3)
+    payload = dict(values=vals, images=[dict(src=png(w,h),caption=f'صورة اختبار {i+1}') for i,(w,h) in enumerate(dims)])
+    html = folder/f'{mode}-{count}.html'
+    html.write_text(TEMPLATE.replace('__REPORT_JSON__',json.dumps(payload,ensure_ascii=False)),encoding='utf-8')
+    page.goto(html.as_uri(),wait_until='load')
+    page.wait_for_function('window.reportReady === true', timeout=20000)
+    result = page.evaluate("""() => {
+      const rows=[...document.querySelectorAll('.photo-row')];
+      return {pages:document.querySelectorAll('.page').length,
+        rows:rows.map(r=>({n:r.children.length,mid: r.getBoundingClientRect().x+r.getBoundingClientRect().width/2, boxes:[...r.children].map(c=>({x:c.getBoundingClientRect().x,w:c.getBoundingClientRect().width})), imgs:[...r.querySelectorAll('img')].map(i=>({w:i.getBoundingClientRect().width,h:i.getBoundingClientRect().height,nw:i.naturalWidth,nh:i.naturalHeight}))})),
+        footer: [...document.querySelectorAll('.footer')].map(f=>f.textContent)};
+    }""")
+    assert sum(r['n'] for r in result['rows']) == count, result
+    assert [r['n'] for r in result['rows']] == [2]*(count//2)+([1] if count%2 else []),result
+    for row in result['rows']:
+        if row['n']==1:
+            box=row['boxes'][0]
+            assert abs(box['x']+box['w']/2-row['mid'])<2,row
+        for img in row['imgs']:
+            assert img['h']>0 and abs(img['w']/img['h']-img['nw']/img['nh'])<0.03,img
+    assert len(result['footer'])==result['pages'],result
+    if mode=='mixed' and count in (1,3,4,7,24):
+        name=OUT/f'report-{count}.pdf'
+        page.pdf(path=str(name),prefer_css_page_size=True,print_background=True)
+        assert len(PdfReader(str(name)).pages)==result['pages'],result
+    return dict(count=count,mode=mode,pages=result['pages'])
+
+with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
+    page=browser.new_page(viewport={'width':1200,'height':1500})
+    page.emulate_media(media='print')
+    results=[case(page,Path(tmp),n,m) for m in ('wide','mixed') for n in (0,1,2,3,4,5,6,7,8,24)]
+    browser.close()
+    (OUT/'report_layout_tests.json').write_text(json.dumps(results,indent=2))
+    print(f'{len(results)} Chromium print layout cases passed.')
