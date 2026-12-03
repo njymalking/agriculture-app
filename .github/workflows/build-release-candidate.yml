@@ -30,6 +30,20 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Reserve disk space for Android integration tests
+        run: |
+          set -euo pipefail
+          df -h /
+          # Remove only unused preinstalled SDKs from the ephemeral CI runner.
+          for dir in /usr/share/dotnet /usr/local/share/boost /opt/ghc /usr/local/.ghcup /usr/local/lib/android/sdk/system-images /usr/local/lib/android/sdk/emulator; do
+            if [ -d "$dir" ]; then
+              sudo du -sh "$dir" || true
+              sudo rm -rf -- "$dir"
+            fi
+          done
+          sudo apt-get clean
+          df -h /
+
       - name: Verify original source
         run: |
           set -euo pipefail
@@ -643,15 +657,19 @@ jobs:
           test -x "$tools_dir/avdmanager"
           export PATH="$tools_dir:$sdk/platform-tools:$sdk/emulator:$PATH"
           "$tools_dir/sdkmanager" --version
-          "$tools_dir/sdkmanager" --sdk_root="$sdk" --install "system-images;android-34;google_apis;x86_64" "platform-tools" "emulator"
-          "$tools_dir/avdmanager" create avd --force --name agri_ci --package "system-images;android-34;google_apis;x86_64" --abi x86_64 <<< no
+          # The restore test does not need Google Play services.
+          # Keep the installed Flutter/Gradle toolchain, but reclaim redundant build output.
+          rm -rf -- build/app/intermediates build/app/outputs build/app/tmp
+          df -h "$sdk" "$PWD" "$RUNNER_TEMP"
+          "$tools_dir/sdkmanager" --sdk_root="$sdk" --install "system-images;android-34;default;x86_64" "platform-tools" "emulator"
+          "$tools_dir/avdmanager" create avd --force --name agri_ci --package "system-images;android-34;default;x86_64" --abi x86_64 <<< no
           if [ ! -c /dev/kvm ]; then
             sudo modprobe kvm || true
             sudo modprobe kvm_intel || sudo modprobe kvm_amd || true
           fi
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
-          "$sdk/emulator/emulator" -avd agri_ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/agri-emulator.log" 2>&1 &
+          "$sdk/emulator/emulator" -avd agri_ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 2048 -gpu swiftshader_indirect > "$RUNNER_TEMP/agri-emulator.log" 2>&1 &
           emu_pid=$!
           trap 'rc=$?; if [ "$rc" -ne 0 ]; then tail -100 "$RUNNER_TEMP/agri-emulator.log" || true; fi; adb -s emulator-5554 emu kill || true; kill "$emu_pid" || true; exit "$rc"' EXIT
           timeout 300 adb -s emulator-5554 wait-for-device
