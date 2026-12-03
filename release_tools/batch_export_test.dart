@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agriculture_field/report_repository.dart';
 import 'package:agriculture_field/report_export.dart';
@@ -9,7 +9,14 @@ import 'package:agriculture_field/beneficiaries.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   test('two independent reports in one editable DOCX and PDF payload',()async{
-    final png=Uint8List.fromList(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF1sAAAAASUVORK5CYII='));
+    final recorder=ui.PictureRecorder();
+    final canvas=ui.Canvas(recorder);
+    canvas.drawRect(const ui.Rect.fromLTWH(0,0,160,90),ui.Paint()..color=const ui.Color(0xff70a060));
+    final picture=recorder.endRecording();
+    final image=await picture.toImage(160,90);
+    final bytes=(await image.toByteData(format:ui.ImageByteFormat.png))!;
+    final png=bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes);
+    image.dispose();picture.dispose();
     final data=[
       ReportData({'id':1,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01',beneficiaryColumn:encodeBeneficiaries({1:'مزارع اختبار'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),
       ReportData({'id':2,'description':'نشاط ثان','status':'approved','activity_date':'2026-12-02'},[]),

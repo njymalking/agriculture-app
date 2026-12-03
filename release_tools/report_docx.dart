@@ -11,11 +11,11 @@ const _r='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const _pkg='http://schemas.openxmlformats.org/package/2006/relationships';
 String _p(Object? value,{bool bold=false,int size=22,String align='right'}){
   final parts=(value?.toString()??'').split('\n');
-  return '<w:p><w:pPr><w:bidi/><w:jc w:val="'+align+'"/><w:spacing w:after="40" w:before="40"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:rtl/><w:sz w:val="'+size.toString()+'"/><w:szCs w:val="'+size.toString()+'"/>'+(bold?'<w:b/><w:bCs/>':'')+'</w:rPr>'+parts.map((t)=>'<w:t xml:space="preserve">'+xmlText(t)+'</w:t>').join('<w:br/>')+'</w:r></w:p>';
+  return '<w:p><w:pPr><w:bidi/><w:spacing w:after="40" w:before="40"/><w:jc w:val="'+align+'"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:rtl/><w:sz w:val="'+size.toString()+'"/><w:szCs w:val="'+size.toString()+'"/>'+(bold?'<w:b/><w:bCs/>':'')+'</w:rPr>'+parts.map((t)=>'<w:t xml:space="preserve">'+xmlText(t)+'</w:t>').join('<w:br/>')+'</w:r></w:p>';
 }
 String _cell(String body,int width,{bool green=false,int span=1,String merge=''})=>'<w:tc><w:tcPr><w:tcW w:w="'+width.toString()+'" w:type="dxa"/>'+(span>1?'<w:gridSpan w:val="'+span.toString()+'"/>':'')+(merge.isNotEmpty?'<w:vMerge'+(merge=='restart'?' w:val="restart"':'')+'/>':'')+(green?'<w:shd w:fill="96CE57"/>':'')+'<w:vAlign w:val="center"/></w:tcPr>'+body+'</w:tc>';
 String _row(List<String> cells)=>'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+cells.join()+'</w:tr>';
-String _table(List<int> widths,List<String> rows,{bool borders=true})=>'<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="'+widths.reduce((a,b)=>a+b).toString()+'" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/>'+(borders?'<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map((s)=>'<w:'+s+' w:val="single" w:sz="4" w:color="222222"/>').join()+'</w:tblBorders>':'')+'</w:tblPr><w:tblGrid>'+widths.map((w)=>'<w:gridCol w:w="'+w.toString()+'"/>').join()+'</w:tblGrid>'+rows.join()+'</w:tbl>';
+String _table(List<int> widths,List<String> rows,{bool borders=true})=>'<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="'+widths.reduce((a,b)=>a+b).toString()+'" w:type="dxa"/><w:jc w:val="center"/>'+(borders?'<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map((s)=>'<w:'+s+' w:val="single" w:sz="4" w:color="222222"/>').join()+'</w:tblBorders>':'')+'<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+widths.map((w)=>'<w:gridCol w:w="'+w.toString()+'"/>').join()+'</w:tblGrid>'+rows.join()+'</w:tbl>';
 
 Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
   if(reports.isEmpty||reports.length>10)throw const FormatException('اختر من تقرير واحد إلى 10 تقارير');
