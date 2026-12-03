@@ -630,13 +630,30 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          sdkmanager "system-images;android-34;google_apis;x86_64" "platform-tools" "emulator"
-          echo no | avdmanager create avd --force --name agri_ci --package "system-images;android-34;google_apis;x86_64"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          test -d "$sdk"
+          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+          tools_dir="$sdk/cmdline-tools/latest/bin"
+          if [ ! -x "$tools_dir/sdkmanager" ] || [ ! -x "$tools_dir/avdmanager" ]; then
+            sdk_tool="$(find "$sdk/cmdline-tools" -type f -name sdkmanager -executable | sort -V | tail -1)"
+            test -n "$sdk_tool"
+            tools_dir="$(dirname "$sdk_tool")"
+          fi
+          test -x "$tools_dir/sdkmanager"
+          test -x "$tools_dir/avdmanager"
+          export PATH="$tools_dir:$sdk/platform-tools:$sdk/emulator:$PATH"
+          "$tools_dir/sdkmanager" --version
+          "$tools_dir/sdkmanager" --sdk_root="$sdk" --install "system-images;android-34;google_apis;x86_64" "platform-tools" "emulator"
+          "$tools_dir/avdmanager" create avd --force --name agri_ci --package "system-images;android-34;google_apis;x86_64" --abi x86_64 <<< no
+          if [ ! -c /dev/kvm ]; then
+            sudo modprobe kvm || true
+            sudo modprobe kvm_intel || sudo modprobe kvm_amd || true
+          fi
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd agri_ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/agri-emulator.log" 2>&1 &
+          "$sdk/emulator/emulator" -avd agri_ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/agri-emulator.log" 2>&1 &
           emu_pid=$!
-          trap 'adb -s emulator-5554 emu kill || true; kill "$emu_pid" || true' EXIT
+          trap 'rc=$?; if [ "$rc" -ne 0 ]; then tail -100 "$RUNNER_TEMP/agri-emulator.log" || true; fi; adb -s emulator-5554 emu kill || true; kill "$emu_pid" || true; exit "$rc"' EXIT
           timeout 300 adb -s emulator-5554 wait-for-device
           timeout 300 bash -c 'until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)" = 1 ]; do sleep 3; done'
           set -o pipefail
