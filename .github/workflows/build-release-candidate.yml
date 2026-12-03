@@ -2,7 +2,7 @@ name: Agriculture v1.0.4 licensed reporting
 
 "on":
   push:
-    branches: ["production/v1.0.4"]
+    branches: ["production/v1.0.4", "fix/backup-timezone-v1.0.4"]
     paths:
       - ".github/workflows/build-release-candidate.yml"
       - "release_tools/**"
