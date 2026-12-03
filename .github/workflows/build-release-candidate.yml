@@ -626,15 +626,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Configure Flutter and Java
+      - name: Configure Java 21 for Android Gradle and Lint
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Configure pinned Flutter
         run: |
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
-          git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          set -euo pipefail
+          git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse --short=10 HEAD)" = "ae9b586f34"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 
       - name: Prepare Android tools
         run: |
+          set -euo pipefail
+          java -version
+          java -XshowSettings:properties -version 2>&1 | grep -E 'java.home|java.specification.version'
+          test "$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^[[:space:]]*java.specification.version = //p')" = 21
+          flutter config --jdk-dir="$JAVA_HOME"
           flutter --version
           flutter config --no-analytics
           flutter precache --android
@@ -642,6 +653,25 @@ jobs:
       - name: Test and build original contract
         working-directory: source
         run: python3 tools/build_candidate.py
+
+      - name: Build optimized ARM64 test APK
+        working-directory: source
+        run: |
+          set -euo pipefail
+          printf '%s\n' '-keep class net.sqlcipher.** { *; }' '-keep class net.zetetic.database.sqlcipher.** { *; }' >> android/app/proguard-rules.pro
+          mkdir -p build_evidence
+          (cd android && ./gradlew --version) | tee build_evidence/release-gradle-version.log
+          LINT_PRINT_STACKTRACE=true flutter build apk --release --target-platform android-arm64 --build-name 1.0.0 --build-number 8 2>&1 | tee build_evidence/release-build.log
+          mkdir -p candidate
+          cp build/app/outputs/flutter-apk/app-release.apk candidate/Agricultural_v1.0.0_PREPRODUCTION_TEST_ONLY.apk
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          signer="$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          aapt="$(dirname "$signer")/aapt"
+          "$signer" verify --verbose --print-certs candidate/Agricultural_v1.0.0_PREPRODUCTION_TEST_ONLY.apk > candidate/SIGNATURE.txt
+          "$aapt" dump badging candidate/Agricultural_v1.0.0_PREPRODUCTION_TEST_ONLY.apk > candidate/METADATA.txt
+          grep -F "package: name='org.example.agriculture_field' versionCode='8' versionName='1.0.0'" candidate/METADATA.txt
+          (cd candidate && sha256sum *.apk > SHA256SUMS.txt)
+          echo 'TEST ONLY: production signing, complete feature acceptance and security review still required.' > candidate/STATUS.txt
 
       - name: Verify full restore on native Android SQLite
         working-directory: source
@@ -705,23 +735,6 @@ jobs:
           set -o pipefail
           flutter test integration_test/restore_android_test.dart -d emulator-5554 2>&1 | tee build_evidence/android_restore_test.log
           flutter test integration_test/encrypted_android_test.dart -d emulator-5554 2>&1 | tee build_evidence/android_encrypted_test.log
-
-      - name: Build optimized ARM64 test APK
-        working-directory: source
-        run: |
-          set -euo pipefail
-          printf '%s\n' '-keep class net.sqlcipher.** { *; }' '-keep class net.zetetic.database.sqlcipher.** { *; }' >> android/app/proguard-rules.pro
-          flutter build apk --release --target-platform android-arm64 --build-name 1.0.0 --build-number 8
-          mkdir -p candidate
-          cp build/app/outputs/flutter-apk/app-release.apk candidate/Agricultural_v1.0.0_PREPRODUCTION_TEST_ONLY.apk
-          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          signer="$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          aapt="$(dirname "$signer")/aapt"
-          "$signer" verify --verbose --print-certs candidate/Agricultural_v1.0.0_PREPRODUCTION_TEST_ONLY.apk > candidate/SIGNATURE.txt
-          "$aapt" dump badging candidate/Agricultural_v1.0.0_PREPRODUCTION_TEST_ONLY.apk > candidate/METADATA.txt
-          grep -F "package: name='org.example.agriculture_field' versionCode='8' versionName='1.0.0'" candidate/METADATA.txt
-          (cd candidate && sha256sum *.apk > SHA256SUMS.txt)
-          echo 'TEST ONLY: production signing, complete feature acceptance and security review still required.' > candidate/STATUS.txt
 
       - name: Upload optimized candidate APK
         uses: actions/upload-artifact@v6
