@@ -230,12 +230,10 @@ def local_timezone_test(s):
 
 
 def reference_schema(s):
-    old=""" created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- CHECK(achieved IS NULL OR coalesce(length(trim(unit)),0)>0),"""
-    new=""" created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
- beneficiaries_json TEXT,
- CHECK(achieved IS NULL OR coalesce(length(trim(unit)),0)>0),"""
-    return replace(s,old,new)
+    statement='ALTER TABLE technical_reports ADD COLUMN beneficiaries_json TEXT;'
+    if statement in s:
+        raise RuntimeError('Reference schema already includes beneficiaries_json')
+    return s.rstrip()+'\\n'+statement+'\\n'
 
 
 def theme(s):
