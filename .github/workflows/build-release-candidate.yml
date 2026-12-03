@@ -600,6 +600,9 @@ jobs:
       - name: Apply production encryption and access control
         run: python3 release_tools/apply_production.py
 
+      - name: Add full farmer and monthly Excel export
+        run: python3 release_tools/apply_excel.py
+
       - name: Test report layout and PDF pagination
         run: |
           python3 -m venv "$RUNNER_TEMP/report-test"
@@ -616,13 +619,13 @@ jobs:
 
       - name: Package candidate source
         run: |
-          python3 -c "import shutil; shutil.make_archive('Agricultural_v1.0.0_PREPRODUCTION_source', 'zip', root_dir='source')"
+          python3 -c "import shutil; shutil.make_archive('Agricultural_v1.0.1_PREPRODUCTION_source', 'zip', root_dir='source')"
 
       - name: Upload candidate source
         uses: actions/upload-artifact@v6
         with:
           name: agriculture-v1-production-qa-source
-          path: Agricultural_v1.0.0_PREPRODUCTION_source.zip
+          path: Agricultural_v1.0.1_PREPRODUCTION_source.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -661,15 +664,15 @@ jobs:
           printf '%s\n' '-keep class net.sqlcipher.** { *; }' '-keep class net.zetetic.database.sqlcipher.** { *; }' >> android/app/proguard-rules.pro
           mkdir -p build_evidence
           (cd android && ./gradlew --version) | tee build_evidence/release-gradle-version.log
-          LINT_PRINT_STACKTRACE=true flutter build apk --release --target-platform android-arm64 --build-name 1.0.0 --build-number 8 2>&1 | tee build_evidence/release-build.log
+          LINT_PRINT_STACKTRACE=true flutter build apk --release --target-platform android-arm64 --build-name 1.0.1 --build-number 9 2>&1 | tee build_evidence/release-build.log
           mkdir -p candidate
-          cp build/app/outputs/flutter-apk/app-release.apk candidate/Agricultural_v1.0.0_PREPRODUCTION_TEST_ONLY.apk
+          cp build/app/outputs/flutter-apk/app-release.apk candidate/Agricultural_v1.0.1_PREPRODUCTION_TEST_ONLY.apk
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           signer="$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)"
           aapt="$(dirname "$signer")/aapt"
-          "$signer" verify --verbose --print-certs candidate/Agricultural_v1.0.0_PREPRODUCTION_TEST_ONLY.apk > candidate/SIGNATURE.txt
-          "$aapt" dump badging candidate/Agricultural_v1.0.0_PREPRODUCTION_TEST_ONLY.apk > candidate/METADATA.txt
-          grep -F "package: name='org.example.agriculture_field' versionCode='8' versionName='1.0.0'" candidate/METADATA.txt
+          "$signer" verify --verbose --print-certs candidate/Agricultural_v1.0.1_PREPRODUCTION_TEST_ONLY.apk > candidate/SIGNATURE.txt
+          "$aapt" dump badging candidate/Agricultural_v1.0.1_PREPRODUCTION_TEST_ONLY.apk > candidate/METADATA.txt
+          grep -F "package: name='org.example.agriculture_field' versionCode='9' versionName='1.0.1'" candidate/METADATA.txt
           (cd candidate && sha256sum *.apk > SHA256SUMS.txt)
           echo 'TEST ONLY: production signing, complete feature acceptance and security review still required.' > candidate/STATUS.txt
 
