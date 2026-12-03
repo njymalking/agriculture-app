@@ -12,6 +12,20 @@ change('pubspec.yaml','  sqflite: ^2.3.3+1','  sqflite_sqlcipher: 3.4.1')
 for p in list((root/'lib').rglob('*.dart'))+list((root/'test').rglob('*.dart'))+list((root/'integration_test').rglob('*.dart')):
     s=p.read_text(encoding='utf-8')
     p.write_text(s.replace('package:sqflite/sqflite.dart','package:sqflite_sqlcipher/sqflite.dart'),encoding='utf-8')
+# SQLCipher uses a dedicated Android platform factory. The host regression
+# tests must explicitly inject their FFI factory for the temporary preflight
+# database; the application and Android integration tests retain native SQLCipher.
+change('lib/backup_repository.dart','  BackupRepository(this.db);','  final DatabaseFactory? preflightFactory;\n  BackupRepository(this.db,{this.preflightFactory});')
+change('lib/backup_repository.dart',
+    "    final temp=await openDatabase(inMemoryDatabasePath,singleInstance:false,version:1,onConfigure:(d)=>d.execute('PRAGMA foreign_keys=ON'),onCreate:(d,_) async {for(final s in statements){await d.execute(s);}});",
+    """    final factory=preflightFactory;
+    final Database temp;
+    if(factory==null){
+      temp=await openDatabase(inMemoryDatabasePath,singleInstance:false,version:1,onConfigure:(d)=>d.execute('PRAGMA foreign_keys=ON'),onCreate:(d,_) async {for(final s in statements){await d.execute(s);}});
+    } else {
+      temp=await factory.openDatabase(inMemoryDatabasePath,options:OpenDatabaseOptions(singleInstance:false,version:1,onConfigure:(d)=>d.execute('PRAGMA foreign_keys=ON'),onCreate:(d,_) async {for(final s in statements){await d.execute(s);}}));
+    }""")
+change('test/backup_test.dart','repo=BackupRepository(db);','repo=BackupRepository(db,preflightFactory:databaseFactoryFfi);')
 shutil.copy2(tools/'encrypted_database.dart',root/'lib/database.dart')
 p=root/'lib/main.dart'
 s=p.read_text(encoding='utf-8')
