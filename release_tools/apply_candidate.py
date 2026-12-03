@@ -228,6 +228,13 @@ def local_timezone_test(s):
     s=s.replace(anchor," def setUp(self):\n  os.environ['TZ']='Asia/Aden'\n  if hasattr(time,'tzset'): time.tzset()\n",1)
     return s
 
+
+def reference_schema(s):
+    old=' created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\\n CHECK(achieved IS NULL OR coalesce(length(trim(unit)),0)>0),'
+    new=' created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\\n beneficiaries_json TEXT,\\n CHECK(achieved IS NULL OR coalesce(length(trim(unit)),0)>0),'
+    return replace(s,old,new)
+
+
 def theme(s):
     # Stage1's dark theme was missing the matching input decoration.
     s=replace(s, 'brightness:Brightness.dark,\n  ),', '''brightness:Brightness.dark,
@@ -251,6 +258,7 @@ if __name__=='__main__':
     edit('assets/stats_queries.json',local_statistics_dates)
     edit('test/backup_test.dart',backup_capacity_test)
     edit('tools/test_statistics.py',local_timezone_test)
+    edit('reference/schema.sql',reference_schema)
     edit('lib/main.dart',theme)
     edit('pubspec.yaml',lambda s:replace(s,'dev_dependencies:\n','dev_dependencies:\n  integration_test:\n    sdk: flutter\n'))
     import shutil
