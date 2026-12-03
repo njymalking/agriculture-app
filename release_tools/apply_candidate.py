@@ -174,6 +174,13 @@ def backup_limits(s):
     s=replace(s,'const _maxRawBytes = 10*1024*1024;','const _maxRawBytes = 14*1024*1024;')
     return s
 
+def native_backup_limits(s):
+    s=replace(s,'const MAX_PAYLOAD = 16 * 1024 * 1024','const MAX_PAYLOAD = 20 * 1024 * 1024')
+    return s
+
+def backup_page_limit_text(s):
+    return replace(s,'الحد المبدئي 16 MiB للمحتوى المشفر','الحد المبدئي 20 MiB للمحتوى المشفر')
+
 def local_statistics_dates(s):
     # Align cumulative month-end cutoffs with monthly survey exports in device-local time.
     if s.count('date(s.created_at)') != 3 or s.count('date(n.created_at)') != 3:
@@ -239,6 +246,8 @@ if __name__=='__main__':
     edit('lib/backup_page.dart',backup)
     edit('lib/backup_repository.dart',backup_repo)
     edit('lib/backup_repository.dart',backup_limits)
+    edit('native/android/BackupCrypto.kt',native_backup_limits)
+    edit('lib/backup_page.dart',backup_page_limit_text)
     edit('assets/stats_queries.json',local_statistics_dates)
     edit('test/backup_test.dart',backup_capacity_test)
     edit('tools/test_statistics.py',local_timezone_test)
