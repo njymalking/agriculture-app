@@ -128,6 +128,8 @@ Future<Database> openAgricultureDatabase(String password, {String? directory}) a
         destination=await openCipher(finalPath);
       }
     } else {
+      final probe=await openDatabase(finalPath,password:password,readOnly:true,singleInstance:false);
+      try { await _verify(probe); } finally { await probe.close(); }
       destination=await openCipher(finalPath);
     }
     final result=destination;
