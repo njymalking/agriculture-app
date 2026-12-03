@@ -230,8 +230,11 @@ def local_timezone_test(s):
 
 
 def reference_schema(s):
-    old=' created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\\n CHECK(achieved IS NULL OR coalesce(length(trim(unit)),0)>0),'
-    new=' created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,\\n beneficiaries_json TEXT,\\n CHECK(achieved IS NULL OR coalesce(length(trim(unit)),0)>0),'
+    old=""" created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CHECK(achieved IS NULL OR coalesce(length(trim(unit)),0)>0),"""
+    new=""" created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ beneficiaries_json TEXT,
+ CHECK(achieved IS NULL OR coalesce(length(trim(unit)),0)>0),"""
     return replace(s,old,new)
 
 
