@@ -175,7 +175,7 @@ def backup_limits(s):
     return s
 
 def native_backup_limits(s):
-    s=replace(s,'const MAX_PAYLOAD = 16 * 1024 * 1024','const MAX_PAYLOAD = 20 * 1024 * 1024')
+    s=replace(s,'const val MAX_PAYLOAD = 16 * 1024 * 1024','const val MAX_PAYLOAD = 20 * 1024 * 1024')
     return s
 
 def backup_page_limit_text(s):
