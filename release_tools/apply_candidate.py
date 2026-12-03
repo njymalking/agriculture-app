@@ -233,7 +233,7 @@ def reference_schema(s):
     statement='ALTER TABLE technical_reports ADD COLUMN beneficiaries_json TEXT;'
     if statement in s:
         raise RuntimeError('Reference schema already includes beneficiaries_json')
-    return s.rstrip()+'\\n'+statement+'\\n'
+    return s.rstrip()+chr(10)+statement+chr(10)
 
 
 def theme(s):
