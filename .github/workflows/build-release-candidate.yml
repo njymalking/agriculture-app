@@ -665,18 +665,43 @@ jobs:
           rm -rf -- build/app/intermediates build/app/outputs build/app/tmp
           df -h "$sdk" "$PWD" "$RUNNER_TEMP"
           "$tools_dir/sdkmanager" --sdk_root="$sdk" --install "system-images;android-34;default;x86_64" "platform-tools" "emulator"
-          "$tools_dir/avdmanager" create avd --force --name agri_ci --package "system-images;android-34;default;x86_64" --abi x86_64 <<< no
+          # Align old avdmanager and the newer emulator on one explicit directory.
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_SDK_HOME="$HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          "$tools_dir/avdmanager" create avd --force --name agri_ci --package "system-images;android-34;default;x86_64" --abi x86_64 --device "pixel_2" --path "$ANDROID_AVD_HOME/agri_ci.avd" <<< no
+          # Validate before boot; do not spend five minutes waiting for a missing AVD.
+          "$tools_dir/avdmanager" list avd
+          test -s "$ANDROID_AVD_HOME/agri_ci.avd/config.ini"
+          test -s "$ANDROID_AVD_HOME/agri_ci.ini"
+          "$sdk/emulator/emulator" -list-avds | tee "$RUNNER_TEMP/agri-avds.txt"
+          grep -Fx agri_ci "$RUNNER_TEMP/agri-avds.txt"
           if [ ! -c /dev/kvm ]; then
             sudo modprobe kvm || true
             sudo modprobe kvm_intel || sudo modprobe kvm_amd || true
           fi
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
-          "$sdk/emulator/emulator" -avd agri_ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 2048 -gpu swiftshader_indirect > "$RUNNER_TEMP/agri-emulator.log" 2>&1 &
+          "$sdk/emulator/emulator" -avd agri_ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 2048 -gpu swiftshader -no-metrics > "$RUNNER_TEMP/agri-emulator.log" 2>&1 &
           emu_pid=$!
-          trap 'rc=$?; if [ "$rc" -ne 0 ]; then tail -100 "$RUNNER_TEMP/agri-emulator.log" || true; fi; adb -s emulator-5554 emu kill || true; kill "$emu_pid" || true; exit "$rc"' EXIT
-          timeout 300 adb -s emulator-5554 wait-for-device
-          timeout 300 bash -c 'until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" || true)" = 1 ]; do sleep 3; done'
+          trap 'rc=$?; cp "$RUNNER_TEMP/agri-emulator.log" build_evidence/android_emulator.log || true; if [ "$rc" -ne 0 ]; then tail -100 "$RUNNER_TEMP/agri-emulator.log" || true; fi; adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$emu_pid" 2>/dev/null || true; exit "$rc"' EXIT
+          deadline=$((SECONDS+360))
+          until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; do
+            if ! kill -0 "$emu_pid" 2>/dev/null; then
+              echo "Emulator exited before boot completed"
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "Emulator boot deadline exceeded"
+              exit 1
+            fi
+            sleep 3
+          done
+          adb -s emulator-5554 shell input keyevent 82 || true
+          adb -s emulator-5554 shell getprop ro.build.version.sdk
+          flutter devices
           set -o pipefail
           flutter test integration_test/restore_android_test.dart -d emulator-5554 2>&1 | tee build_evidence/android_restore_test.log
           flutter test integration_test/encrypted_android_test.dart -d emulator-5554 2>&1 | tee build_evidence/android_encrypted_test.log
