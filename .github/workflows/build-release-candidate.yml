@@ -1,4 +1,4 @@
-name: Agriculture v1.0.4 licensed reporting
+name: Agriculture v1.0.5 report database fix candidate
 
 "on":
   push:
@@ -734,20 +734,20 @@ jobs:
           printf '%s\n' '-keep class net.sqlcipher.** { *; }' '-keep class net.zetetic.database.sqlcipher.** { *; }' >> android/app/proguard-rules.pro
           mkdir -p build_evidence
           (cd android && ./gradlew --version) | tee build_evidence/release-gradle-version.log
-          LINT_PRINT_STACKTRACE=true flutter build apk --release --target-platform android-arm64 --build-name 1.0.4 --build-number 13 2>&1 | tee build_evidence/release-build.log
+          LINT_PRINT_STACKTRACE=true flutter build apk --release --target-platform android-arm64 --build-name 1.0.5 --build-number 14 2>&1 | tee build_evidence/release-build.log
           mkdir -p candidate
-          cp build/app/outputs/flutter-apk/app-release.apk candidate/Agricultural_v1.0.4_LICENSED_B13_TEST_ONLY.apk
+          cp build/app/outputs/flutter-apk/app-release.apk candidate/Agricultural_v1.0.5_DBFIX_B14_TEST_ONLY.apk
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           signer="$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)"
           aapt="$(dirname "$signer")/aapt"
-          "$signer" verify --verbose --print-certs candidate/Agricultural_v1.0.4_LICENSED_B13_TEST_ONLY.apk > candidate/SIGNATURE.txt
-          "$aapt" dump badging candidate/Agricultural_v1.0.4_LICENSED_B13_TEST_ONLY.apk > candidate/METADATA.txt
-          grep -F "package: name='org.example.agriculture_field' versionCode='13' versionName='1.0.4'" candidate/METADATA.txt
+          "$signer" verify --verbose --print-certs candidate/Agricultural_v1.0.5_DBFIX_B14_TEST_ONLY.apk > candidate/SIGNATURE.txt
+          "$aapt" dump badging candidate/Agricultural_v1.0.5_DBFIX_B14_TEST_ONLY.apk > candidate/METADATA.txt
+          grep -F "package: name='org.example.agriculture_field' versionCode='14' versionName='1.0.5'" candidate/METADATA.txt
           python3 - <<'PY'
           import os, hashlib, base64, zipfile
           from pathlib import Path
           expected = os.environ["AGRI_LICENSE_PUBLIC_KEY"].strip()
-          apk = Path("candidate/Agricultural_v1.0.4_LICENSED_B13_TEST_ONLY.apk")
+          apk = Path("candidate/Agricultural_v1.0.5_DBFIX_B14_TEST_ONLY.apk")
           with zipfile.ZipFile(apk) as z:
               actual = z.read("assets/flutter_assets/assets/license_public_key.txt").decode("utf-8").strip()
           if not expected or actual != expected:
@@ -825,7 +825,7 @@ jobs:
       - name: Upload optimized candidate APK
         uses: actions/upload-artifact@v6
         with:
-          name: agriculture-v1.0.4-licensed-b13-arm64-test-only
+          name: agriculture-v1.0.5-dbfix-b14-arm64-test-only
           path: source/candidate/
           if-no-files-found: error
           retention-days: 14
