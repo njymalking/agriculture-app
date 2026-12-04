@@ -80,7 +80,20 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ReportsPage(repo: ReportRepository(db))),
     );
-    await tester.pumpAndSettle();
+    // ReportsPage intentionally shows an indeterminate progress indicator
+    // while the asynchronous SQLite query runs. pumpAndSettle waits for every
+    // animation to stop, so it can never settle while that indicator is on
+    // screen. Pump bounded frames instead and assert that the real row appears.
+    var reportLoaded = false;
+    for (var frame = 0; frame < 40; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (find.text('تقرير محفوظ قبل التحديث').evaluate().isNotEmpty) {
+        reportLoaded = true;
+        break;
+      }
+    }
+    expect(reportLoaded, isTrue,
+        reason: 'Legacy report did not finish loading within 4 seconds.');
     expect(find.text('تقرير محفوظ قبل التحديث'), findsOneWidget);
     await tester.tap(find.byTooltip('تصدير عدة تقارير'));
     await tester.pumpAndSettle();
