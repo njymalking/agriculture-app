@@ -2,7 +2,7 @@ name: Agriculture v1.0.4 licensed reporting
 
 "on":
   push:
-    branches: ["production/v1.0.4"]
+    branches: ["production/v1.0.4", "fix/root-cause-report-export"]
     paths:
       - ".github/workflows/build-release-candidate.yml"
       - "release_tools/**"
@@ -628,6 +628,9 @@ jobs:
 
       - name: Add editable Word and batch report exports
         run: python3 release_tools/apply_batch_exports.py
+
+      - name: Harden report database compatibility
+        run: python3 release_tools/apply_report_db_hardening.py
 
       - name: Add owner-signed offline license gate
         env:
