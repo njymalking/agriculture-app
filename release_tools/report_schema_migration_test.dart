@@ -7,6 +7,28 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:agriculture_field/report_pages.dart';
 import 'package:agriculture_field/report_repository.dart';
 
+class _CachedReportRepository extends ReportRepository {
+  final List<Map<String, Object?>> cachedRows;
+
+  _CachedReportRepository(super.db, this.cachedRows);
+
+  @override
+  Future<List<Map<String, Object?>>> list({
+    String search = '',
+    String? status,
+  }) async {
+    return cachedRows.where((row) {
+      final matchesStatus = status == null || row['status'] == status;
+      final q = search.trim();
+      final matchesQuery = q.isEmpty ||
+          row['id'].toString().contains(q) ||
+          row['description'].toString().contains(q) ||
+          row['activity_date'].toString().contains(q);
+      return matchesStatus && matchesQuery;
+    }).toList();
+  }
+}
+
 Future<void> pumpUntilFound(
   WidgetTester tester,
   Finder finder, {
@@ -97,8 +119,25 @@ void main() {
   testWidgets(
     'batch picker opens after legacy schema migration',
     (tester) async {
+      // Run the real SQLite migration outside the widget-test fake-async
+      // zone. sqflite_ffi relies on native async I/O which must be awaited
+      // through tester.runAsync in widget tests.
+      final migratedRows = await tester.runAsync(
+        () => ReportRepository(db).list(),
+      );
+      expect(migratedRows, isNotNull);
+      expect(migratedRows, hasLength(1));
+      expect(migratedRows!.single['id'], 41);
+
+      // The repository migration is covered above and by the direct schema
+      // tests. Use its migrated result to test the UI without holding a
+      // native SQLite operation open while Flutter pumps frames.
       await tester.pumpWidget(
-        MaterialApp(home: ReportsPage(repo: ReportRepository(db))),
+        MaterialApp(
+          home: ReportsPage(
+            repo: _CachedReportRepository(db, migratedRows),
+          ),
+        ),
       );
 
       final reportFinder = find.text('تقرير محفوظ قبل التحديث');
