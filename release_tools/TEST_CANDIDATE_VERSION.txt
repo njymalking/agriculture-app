@@ -1,0 +1,3 @@
+Test candidate: 1.0.5+14
+APK name: Agricultural_v1.0.5_DBFIX_B14_TEST_ONLY.apk
+This is not a production-approved release.
