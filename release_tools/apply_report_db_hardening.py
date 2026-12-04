@@ -81,6 +81,17 @@ def repository(source):
           'indicator': 'TEXT',
           'achieved': 'REAL',
           'unit': 'TEXT',
+          'executor': 'TEXT',
+          'director_role': 'TEXT',
+          'coordinator_role': 'TEXT',
+          'association_role': 'TEXT',
+          'challenges': 'TEXT',
+          'outcomes': 'TEXT',
+          'left_header': 'TEXT',
+          'right_header': 'TEXT',
+          'left_logo': 'BLOB',
+          'center_logo': 'BLOB',
+          'right_logo': 'BLOB',
           'status': "TEXT NOT NULL DEFAULT 'draft'",
           'beneficiaries_json': 'TEXT',
         },
@@ -109,7 +120,7 @@ def repository(source):
         } else {
           await addCompatibleColumns(
             'report_attachments',
-            const {'caption': 'TEXT'},
+            const {'mime_type': "TEXT NOT NULL DEFAULT 'application/octet-stream'", 'caption': 'TEXT'},
             identityColumns: {
               'id',
               'report_id',
