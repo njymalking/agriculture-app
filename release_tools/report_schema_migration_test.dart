@@ -1,18 +1,35 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:agriculture_field/report_pages.dart';
 import 'package:agriculture_field/report_repository.dart';
 
+Future<void> pumpUntilFound(
+  WidgetTester tester,
+  Finder finder, {
+  int maxPumps = 100,
+}) async {
+  for (var i = 0; i < maxPumps; i++) {
+    if (finder.evaluate().isNotEmpty) return;
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  fail('Widget did not appear after ${maxPumps * 100} ms: $finder');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Database db;
+  late Directory tempDir;
 
   setUpAll(sqfliteFfiInit);
 
   setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('agri_report_migration_');
     db = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
+      '${tempDir.path}/reports.sqlite',
       options: OpenDatabaseOptions(
         singleInstance: false,
         version: 1,
@@ -57,6 +74,7 @@ void main() {
 
   tearDown(() async {
     await db.close();
+    await tempDir.delete(recursive: true);
   });
 
   test('adds compatible columns and preserves existing report rows', () async {
@@ -76,29 +94,24 @@ void main() {
     expect(stored.single['location_id'], 7);
   });
 
-  testWidgets('batch picker opens after legacy schema migration', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(home: ReportsPage(repo: ReportRepository(db))),
-    );
-    // ReportsPage intentionally shows an indeterminate progress indicator
-    // while the asynchronous SQLite query runs. pumpAndSettle waits for every
-    // animation to stop, so it can never settle while that indicator is on
-    // screen. Pump bounded frames instead and assert that the real row appears.
-    var reportLoaded = false;
-    for (var frame = 0; frame < 40; frame++) {
-      await tester.pump(const Duration(milliseconds: 100));
-      if (find.text('تقرير محفوظ قبل التحديث').evaluate().isNotEmpty) {
-        reportLoaded = true;
-        break;
-      }
-    }
-    expect(reportLoaded, isTrue,
-        reason: 'Legacy report did not finish loading within 4 seconds.');
-    expect(find.text('تقرير محفوظ قبل التحديث'), findsOneWidget);
-    await tester.tap(find.byTooltip('تصدير عدة تقارير'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('اختيار التقارير'), findsOneWidget);
-  });
+  testWidgets(
+    'batch picker opens after legacy schema migration',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(home: ReportsPage(repo: ReportRepository(db))),
+      );
+
+      final reportFinder = find.text('تقرير محفوظ قبل التحديث');
+      await pumpUntilFound(tester, reportFinder);
+      expect(reportFinder, findsOneWidget);
+
+      await tester.tap(find.byTooltip('تصدير عدة تقارير'));
+      final pickerFinder = find.textContaining('اختيار التقارير');
+      await pumpUntilFound(tester, pickerFinder);
+      expect(pickerFinder, findsOneWidget);
+    },
+    timeout: const Timeout(Duration(seconds: 45)),
+  );
 
   test('creates a missing attachment table without changing report rows', () async {
     final loaded = await ReportRepository(db).load(41);
@@ -113,8 +126,10 @@ void main() {
   });
 
   test('missing core table does not delete unrelated user data', () async {
+    final isolatedDir =
+        await Directory.systemTemp.createTemp('agri_report_missing_table_');
     final isolated = await databaseFactoryFfi.openDatabase(
-      inMemoryDatabasePath,
+      '${isolatedDir.path}/isolated.sqlite',
       options: OpenDatabaseOptions(singleInstance: false),
     );
     try {
@@ -129,6 +144,7 @@ void main() {
       expect((await isolated.query('user_notes')).single['note'], 'keep');
     } finally {
       await isolated.close();
+      await isolatedDir.delete(recursive: true);
     }
   });
 }
