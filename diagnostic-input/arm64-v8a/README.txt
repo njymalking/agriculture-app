@@ -1,0 +1,1 @@
+Temporary private diagnostic input folder. Upload only the matching libapp.so and libflutter.so from the same APK here. Remove both binaries after analysis. Do not upload APK signing keys, passwords, backup files, or user data.
