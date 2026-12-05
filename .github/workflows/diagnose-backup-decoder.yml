@@ -1,0 +1,66 @@
+name: Diagnose Flutter backup decoder
+
+on:
+  push:
+    branches:
+      - diagnostics/backup-decode-blutter
+    paths:
+      - "diagnostic-input/arm64-v8a/libapp.so"
+      - "diagnostic-input/arm64-v8a/libflutter.so"
+      - ".github/workflows/diagnose-backup-decoder.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout diagnostic branch
+        uses: actions/checkout@v4
+
+      - name: Verify exact ARM64 libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s diagnostic-input/arm64-v8a/libapp.so
+          test -s diagnostic-input/arm64-v8a/libflutter.so
+          file diagnostic-input/arm64-v8a/libapp.so diagnostic-input/arm64-v8a/libflutter.so
+          sha256sum diagnostic-input/arm64-v8a/libapp.so diagnostic-input/arm64-v8a/libflutter.so
+          mkdir -p analysis-output
+
+      - name: Install Blutter build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git cmake ninja-build build-essential pkg-config libicu-dev libcapstone-dev python3-requests python3-pyelftools
+
+      - name: Build and run Blutter
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --recurse-submodules https://github.com/worawit/blutter.git /tmp/blutter
+          python3 /tmp/blutter/blutter.py diagnostic-input/arm64-v8a analysis-output/blutter
+
+      - name: Extract decoder-focused evidence
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "=== INPUT HASHES ==="
+            sha256sum diagnostic-input/arm64-v8a/libapp.so diagnostic-input/arm64-v8a/libflutter.so 2>&1
+            echo
+            echo "=== DECODER SYMBOL REFERENCES ==="
+            grep -R -n -E -i 'decodeRestorationData|decodeEnvelope|BAK-20[1-9]|BackupRepository|UnsupportedError|AGRIBK01|base64Decode|GZipCodec|ZLibDecoder|Ed25519|Poly1305|ChaCha|AesGcm|SecretBox|nonce|signature' analysis-output/blutter 2>/dev/null | head -n 1200
+          } > analysis-output/decoder-focused.txt
+          find analysis-output -maxdepth 3 -type f -printf '%p %s bytes\n' | head -n 200 > analysis-output/file-index.txt
+
+      - name: Upload analysis report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-decoder-blutter-analysis
+          path: analysis-output/
+          if-no-files-found: warn
+          retention-days: 5
