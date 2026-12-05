@@ -170,6 +170,24 @@ String reportLoadCode(Object? error) {
   if (error is StateError && error.message.toString().startsWith('RPT-')) {
     return error.message.toString();
   }
+  // Expose only a stable diagnostic category, never SQL, file paths, or row data.
+  final detail = error.toString().toLowerCase();
+  if (detail.contains('database is locked') ||
+      detail.contains('database table is locked') ||
+      detail.contains('sqlite_busy') ||
+      detail.contains('sqlite_locked')) {
+    return 'RPT-DB-LOCKED';
+  }
+  if (detail.contains('no such table')) return 'RPT-DB-TABLE-MISSING';
+  if (detail.contains('no such column')) return 'RPT-DB-COLUMN-MISSING';
+  if (detail.contains('database disk image is malformed') ||
+      detail.contains('file is encrypted or is not a database') ||
+      detail.contains('not a database')) {
+    return 'RPT-DB-FILE-INVALID';
+  }
+  if (detail.contains('unable to open database file')) {
+    return 'RPT-DB-OPEN-FAILED';
+  }
   return 'RPT-LOAD-FAILED';
 }""",
         "diagnostic helper",
