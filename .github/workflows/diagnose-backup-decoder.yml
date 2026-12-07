@@ -1,6 +1,7 @@
 name: Diagnose Flutter backup decoder
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - diagnostics/backup-decode-blutter
