@@ -139,5 +139,18 @@ jobs:
             echo "No report changes to commit."
           else
             git commit -m "Add ARM64 backup decoder diagnostic report"
-            git push origin HEAD:diagnostics/backup-decode-blutter
+            # Another workflow/manual commit may update this branch while analysis runs.
+            # Rebase the report commit onto the latest remote branch before pushing.
+            for attempt in 1 2 3; do
+              git fetch origin diagnostics/backup-decode-blutter
+              git rebase origin/diagnostics/backup-decode-blutter
+              if git push origin HEAD:diagnostics/backup-decode-blutter; then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                echo "Push failed after 3 fetch/rebase attempts."
+                exit 1
+              fi
+              sleep 2
+            done
           fi
