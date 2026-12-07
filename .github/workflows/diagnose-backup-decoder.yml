@@ -48,17 +48,27 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git cmake ninja-build build-essential pkg-config libicu-dev libcapstone-dev python3-requests python3-pyelftools binutils
 
-      - name: Run Blutter when the expected snapshot symbols are available
+      - name: Run Blutter with compatible snapshot symbol names
         continue-on-error: true
         shell: bash
         run: |
           set -uo pipefail
           git clone --recurse-submodules https://github.com/worawit/blutter.git /tmp/blutter
-          if readelf --dyn-syms --wide diagnostic-input/arm64-v8a/libapp.so | grep -q '_kDartVmSnapshotData'; then
-            python3 /tmp/blutter/blutter.py diagnostic-input/arm64-v8a analysis-output/blutter
-          else
-            echo "Blutter prerequisite missing: _kDartVmSnapshotData is not exported in libapp.so dynamic symbols." | tee analysis-output/blutter-status.txt
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('/tmp/blutter/extract_dart_info.py')
+          s = p.read_text()
+          old = "        sym = dynsym.get_symbol_by_name('_kDartVmSnapshotData')[0]"
+          new = """        symbols = (dynsym.get_symbol_by_name('_kDartVmSnapshotData')
+                   or dynsym.get_symbol_by_name('_kDartSnapshotData'))
+        if not symbols:
+            raise RuntimeError('No supported Dart snapshot data symbol found')
+        sym = symbols[0]"""
+          if old not in s:
+              raise SystemExit('Blutter source layout changed; compatibility patch not applied')
+          p.write_text(s.replace(old, new))
+          PY
+          python3 /tmp/blutter/blutter.py diagnostic-input/arm64-v8a analysis-output/blutter 2>&1 | tee analysis-output/blutter-run.log
 
       - name: Extract decoder strings and ELF evidence
         if: always()
