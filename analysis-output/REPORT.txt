@@ -1,0 +1,69 @@
+=== INPUT HASHES ===
+cb64e8b5bbbe889ca1f69fa3330812f7bf4b2fabc8f7c641b61c7d0d089ee697  diagnostic-input/arm64-v8a/libapp.so
+f84eed4d7f44fd61f23228c6c65ee69ca23e882e83233f9537978595a85794dd  diagnostic-input/arm64-v8a/libflutter.so
+
+=== DECODER STRING OFFSETS ===
+  24ab4 SqfliteSqlCipherDatabaseFactoryImpl
+  2808f _ZLibDecoderSink@16069316._@16069316
+  2e149 SqfliteSqlCipherOpenDatabaseOptions
+  2eb3c package:sqflite_sqlcipher/sqlite_api.dart
+  2f034 Signature([
+  2f8b7 BAK-202-OPEN
+  30845 UnsupportedError
+  34fe4 Ed25519 signature must be 64 bytes (got 
+  3abba get:sqlfliteSqlCipherDatabaseFactory
+  3cf9e package:sqflite_sqlcipher/sqflite.dart
+  3d26f BAK-207-SAFETY-SNAPSHOT
+  3e1e7 BAK-204-PREFLIGHT
+  41f51 _existingMethodSignature@0150898
+  46872 checkSignatureLength
+  4c857 com.davidmartos96.sqflite_sqlcipher
+  4d3bc package:sqflite_sqlcipher/src/sql_cipher_open_options.dart
+  4d641 Signature
+  5022d package:sqflite_sqlcipher/src/database_sql_cipher_impl.dart
+  54909 BAK-201-PASSWORD
+  567dc UnsupportedError.
+  56ad5 BAK-205-PREVIEW
+  56e6c Ed25519
+  579a2 Ed25519Point
+  5d0f6 SqlCipherOpenDatabaseOptions.
+  6023e package:cryptography/src/cryptography/signature.dart
+  61cb4 package:cryptography/src/dart/ed25519.dart
+  635b0 Ed25519.
+  64abb decodeEnvelope
+  679f8 package:cryptography/src/cryptography/signature_algorithm.dart
+  67e95 _decodeRestorationData@74347053
+  6af21 ed25519
+  6fb35 base64Decode
+  6fd1d BAK-206-SAFETY-PASSWORD
+  70a3b SqlCipherOpenDatabaseOptions
+  71dc5 PRAGMA cipher_version
+  79e85 BAK-209-CONFIRM
+  7d39e SqfliteSqlCipherDatabaseFactoryImpl.
+  7e254 package:sqflite_sqlcipher/src/factory_sql_cipher_impl.dart
+  7ee71 GZipCodec
+  8094e BAK-208-SAFETY-SAVE
+  848dc SQLCipher unavailable
+  886e8 BAK-203-DECODE
+  8dbb5 BackupRepository
+  925c6 ZLibDecoder
+  929bd SignatureAlgorithm
+  96900 SqfileSqlCipherDatabaseImpl
+  984f9 Ed25519Point.zero
+  987ba package:cryptography/src/dart/ed25519_impl.dart
+  9cf6d package:sqflite_sqlcipher/src/sqflite_sql_cipher_impl.dart
+  9f145 NoSuchMethodError_existingMethodSignature
+  9f715 _ZLibDecoderSink@16069316
+  a4606 Base64Decoder
+  a4b30 _Base64Decoder@12003594
+  a728a DartEd25519
+
+=== BLUTTER STATUS ===
+Blutter prerequisite missing: _kDartVmSnapshotData is not exported in libapp.so dynamic symbols.
+
+=== FILE INDEX ===
+analysis-output/REPORT.txt 2318 bytes
+analysis-output/blutter-status.txt 97 bytes
+analysis-output/decoder-focused.txt 1914 bytes
+analysis-output/elf-report.txt 3955 bytes
+analysis-output/libapp-strings-with-offsets.txt 784017 bytes

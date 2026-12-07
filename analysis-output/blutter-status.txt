@@ -1,0 +1,1 @@
+Blutter prerequisite missing: _kDartVmSnapshotData is not exported in libapp.so dynamic symbols.
