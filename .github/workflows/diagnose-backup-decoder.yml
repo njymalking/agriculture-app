@@ -73,7 +73,7 @@ jobs:
               indent + "    raise RuntimeError('No supported Dart snapshot data symbol found')",
               indent + "sym = symbols[0]",
           ]
-          p.write_text("\\n".join(lines) + "\\n")
+          p.write_text("\n".join(lines) + "\n")
           print('Blutter snapshot-symbol compatibility patch applied')
           PY
           python3 /tmp/blutter/blutter.py diagnostic-input/arm64-v8a analysis-output/blutter 2>&1 | tee analysis-output/blutter-run.log
