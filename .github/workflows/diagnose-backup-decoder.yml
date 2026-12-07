@@ -1,0 +1,109 @@
+name: Diagnose Flutter backup decoder
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - diagnostics/backup-decode-blutter
+    paths:
+      - "diagnostic-input/arm64-v8a/libapp.so"
+      - "diagnostic-input/arm64-v8a/libflutter.so"
+      - ".github/workflows/diagnose-backup-decoder.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout diagnostic branch
+        uses: actions/checkout@v4
+        with:
+          ref: diagnostics/backup-decode-blutter
+          fetch-depth: 0
+
+      - name: Verify exact ARM64 libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s diagnostic-input/arm64-v8a/libapp.so
+          test -s diagnostic-input/arm64-v8a/libflutter.so
+          mkdir -p analysis-output
+          {
+            file diagnostic-input/arm64-v8a/libapp.so diagnostic-input/arm64-v8a/libflutter.so
+            sha256sum diagnostic-input/arm64-v8a/libapp.so diagnostic-input/arm64-v8a/libflutter.so
+            readelf -h diagnostic-input/arm64-v8a/libapp.so
+            echo "=== LIBAPP SECTIONS ==="
+            readelf -SW diagnostic-input/arm64-v8a/libapp.so
+            echo "=== LIBAPP DYNAMIC SYMBOLS ==="
+            readelf --dyn-syms --wide diagnostic-input/arm64-v8a/libapp.so
+            echo "=== LIBAPP SYMBOL TABLE ==="
+            readelf -Ws diagnostic-input/arm64-v8a/libapp.so
+            echo "=== LIBFLUTTER DART/SNAPSHOT SYMBOLS ==="
+            readelf -Ws diagnostic-input/arm64-v8a/libflutter.so | grep -Ei 'Dart|Snapshot|VmIsolate|Isolate' || true
+          } > analysis-output/elf-report.txt 2>&1
+
+      - name: Install static analysis dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git cmake ninja-build build-essential pkg-config libicu-dev libcapstone-dev python3-requests python3-pyelftools binutils
+
+      - name: Run Blutter with compatible snapshot symbol names
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          git clone --recurse-submodules https://github.com/worawit/blutter.git /tmp/blutter
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('/tmp/blutter/extract_dart_info.py')
+          s = p.read_text()
+          old = "        sym = dynsym.get_symbol_by_name('_kDartVmSnapshotData')[0]"
+          new = """        symbols = (dynsym.get_symbol_by_name('_kDartVmSnapshotData')
+                   or dynsym.get_symbol_by_name('_kDartSnapshotData'))
+          if not symbols:
+              raise RuntimeError('No supported Dart snapshot data symbol found')
+          sym = symbols[0]"""
+          if old not in s:
+              raise SystemExit('Blutter source layout changed; compatibility patch not applied')
+          p.write_text(s.replace(old, new))
+          PY
+          python3 /tmp/blutter/blutter.py diagnostic-input/arm64-v8a analysis-output/blutter 2>&1 | tee analysis-output/blutter-run.log
+
+      - name: Extract decoder strings and ELF evidence
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          strings -a -t x diagnostic-input/arm64-v8a/libapp.so > analysis-output/libapp-strings-with-offsets.txt
+          grep -Ei 'decodeRestorationData|decodeEnvelope|BAK-20[1-9]|BackupRepository|UnsupportedError|AGRIBK01|base64Decode|GZipCodec|ZLibDecoder|Ed25519|Poly1305|ChaCha|AesGcm|SecretBox|nonce|signature|SQLCipher|cipher_version' analysis-output/libapp-strings-with-offsets.txt > analysis-output/decoder-focused.txt
+          {
+            echo "=== INPUT HASHES ==="
+            sha256sum diagnostic-input/arm64-v8a/libapp.so diagnostic-input/arm64-v8a/libflutter.so
+            echo
+            echo "=== DECODER STRING OFFSETS ==="
+            cat analysis-output/decoder-focused.txt
+            echo
+            echo "=== BLUTTER STATUS ==="
+            cat analysis-output/blutter-status.txt 2>/dev/null
+            echo
+            echo "=== FILE INDEX ==="
+            find analysis-output -maxdepth 3 -type f -printf '%p %s bytes\n' | sort
+          } > analysis-output/REPORT.txt
+
+      - name: Commit diagnostic report to the isolated branch
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add analysis-output/
+          if git diff --cached --quiet; then
+            echo "No report changes to commit."
+          else
+            git commit -m "Add ARM64 backup decoder diagnostic report"
+            git push origin HEAD:diagnostics/backup-decode-blutter
+          fi
