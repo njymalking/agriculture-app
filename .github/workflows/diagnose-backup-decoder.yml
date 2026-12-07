@@ -87,16 +87,22 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p = Path('/tmp/blutter/extract_dart_info.py')
-          s = p.read_text()
-          old = "        sym = dynsym.get_symbol_by_name('_kDartVmSnapshotData')[0]"
-          new = """        symbols = (dynsym.get_symbol_by_name('_kDartVmSnapshotData')
-                   or dynsym.get_symbol_by_name('_kDartSnapshotData'))
-        if not symbols:
-            raise RuntimeError('No supported Dart snapshot data symbol found')
-        sym = symbols[0]"""
-          if old not in s:
-              raise SystemExit('Blutter source layout changed; compatibility patch not applied')
-          p.write_text(s.replace(old, new))
+          lines = p.read_text().splitlines()
+          old = "sym = dynsym.get_symbol_by_name('_kDartVmSnapshotData')[0]"
+          matches = [i for i, line in enumerate(lines) if line.strip() == old]
+          if len(matches) != 1:
+              raise SystemExit(f'Expected exactly one snapshot-symbol line, found {len(matches)}')
+          i = matches[0]
+          indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+          lines[i:i+1] = [
+              indent + "symbols = (dynsym.get_symbol_by_name('_kDartVmSnapshotData')",
+              indent + "           or dynsym.get_symbol_by_name('_kDartSnapshotData'))",
+              indent + "if not symbols:",
+              indent + "    raise RuntimeError('No supported Dart snapshot data symbol found')",
+              indent + "sym = symbols[0]",
+          ]
+          p.write_text("\\n".join(lines) + "\\n")
+          print('Blutter snapshot-symbol compatibility patch applied')
           PY
           python3 /tmp/blutter/blutter.py diagnostic-input/arm64-v8a analysis-output/blutter 2>&1 | tee analysis-output/blutter-run.log
 
