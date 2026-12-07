@@ -8,6 +8,7 @@ Traceback (most recent call last):
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/tmp/blutter/blutter.py", line 159, in get_dart_lib_info
     from extract_dart_info import extract_dart_info
-  File "/tmp/blutter/extract_dart_info.py", line 26
-    assert sym['st_size'] > 128
-IndentationError: unexpected indent
+  File "/tmp/blutter/extract_dart_info.py", line 1
+    nt('dart version', dart_version)\n\n    if dart_version is None:\n        engine_id, sdk_url, sdk_size = get_dart_sdk_url_size(engine_ids)\n        # print(engine_id)\n        # print(sdk_url)\n        # print(sdk_size)\n\n        commit_id, dart_version = get_dart_commit(sdk_url)\n        # print(commit_id)\n        # print(dart_version)\n        #assert dart_version == dart_version_sdk\n    \n    # TODO: os (android or ios) and architecture (arm64 or x64)\n    return dart_version, snapshot_hash, flags, arch, os_name\n\n\nif __name__ == "__main__":\n    libdir = sys.argv[1]\n    libapp_file = os.path.join(libdir, 'libapp.so')\n    libflutter_file = os.path.join(libdir, 'libflutter.so')\n\n    print(extract_dart_info(libapp_file, libflutter_file))\n
+              ^
+SyntaxError: unexpected character after line continuation character

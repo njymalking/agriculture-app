@@ -1,0 +1,123 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter/services.dart';
+import 'package:sqflite/sqflite.dart';
+
+const backupTables = ['locations','farmers','lookup_values','surveys','crops','livestock','beekeeping','fruits','challenges','office_settings','technical_reports','report_attachments','monthly_reports'];
+const sequenceTables = ['farmers','surveys','technical_reports','report_attachments','monthly_reports'];
+const maxBackupPayload = 16*1024*1024;
+const maxBackupRows = 50000;
+const _maxRawBytes = 10*1024*1024;
+const _maxBlobBytes = 500000;
+class BackupSnapshot {
+  final String createdAt;
+  final Map<String,List<Map<String,Object?>>> tables;
+  final Map<String,int> sequences;
+  BackupSnapshot(this.createdAt,this.tables,this.sequences);
+}
+class BackupRepository {
+  final Database db;
+  BackupRepository(this.db);
+  Future<Map<String,Map<String,String>>> columns(DatabaseExecutor executor) async => {
+    for(final table in backupTables) table: {for(final c in await executor.rawQuery('PRAGMA table_info($table)')) (c['name'] as String):(c['type'] as String)}
+  };
+  Future<void> checkDb(DatabaseExecutor executor) async {
+    final integrity=await executor.rawQuery('PRAGMA integrity_check');
+    if(integrity.length!=1||integrity.single.values.single!='ok'||(await executor.rawQuery('PRAGMA foreign_key_check')).isNotEmpty)throw const FormatException('قاعدة البيانات غير سليمة');
+  }
+  Future<Uint8List> snapshot() => db.transaction((tx) async {
+    await checkDb(tx);
+    final version=(await tx.rawQuery('PRAGMA user_version')).single.values.single;
+    if(version!=1)throw const FormatException('إصدار قاعدة البيانات غير مدعوم');
+    final meta=await columns(tx);
+    var rows=0, bytes=0;
+    final data=<String,List<Map<String,Object?>>>{};
+    for(final table in backupTables){
+      final sizeExpr=meta[table]!.keys.map((c)=>'coalesce(length(CAST("$c" AS BLOB)),0)').join('+');
+      final size=(await tx.rawQuery('SELECT count(*) AS n,coalesce(sum($sizeExpr),0) AS b FROM $table')).single;
+      rows+=size['n'] as int; bytes+=size['b'] as int;
+      if(rows>maxBackupRows||bytes>_maxRawBytes)throw const FormatException('حجم البيانات يتجاوز حد النسخ الاحتياطي الحالي');
+      data[table]=[for(final row in await tx.query(table)) {for(final e in row.entries)e.key:e.value is Uint8List?{'blob':base64Encode(e.value as Uint8List)}:e.value}];
+    }
+    final seq={for(final row in await tx.query('sqlite_sequence'))(row['name'] as String):(row['seq'] as int)};
+    final out=Uint8List.fromList(utf8.encode(jsonEncode({'format':1,'schema':1,'createdAt':DateTime.now().toUtc().toIso8601String(),'tables':data,'sequences':seq})));
+    if(out.length>maxBackupPayload)throw const FormatException('حجم النسخة يتجاوز الحد الحالي');
+    return out;
+  });
+  Future<BackupSnapshot> decode(Uint8List bytes) async {
+    if(bytes.isEmpty||bytes.length>maxBackupPayload)throw const FormatException('حجم النسخة غير مدعوم');
+    final raw=jsonDecode(utf8.decode(bytes));
+    if(raw is! Map||raw['format']!=1||raw['schema']!=1||raw['createdAt'] is! String||DateTime.tryParse(raw['createdAt'] as String)==null||raw['tables'] is! Map||raw['sequences'] is! Map)throw const FormatException('صيغة النسخة غير مدعومة');
+    final tables=raw['tables'] as Map;
+    if(tables.length!=backupTables.length||!backupTables.every(tables.containsKey))throw const FormatException('جداول النسخة غير مطابقة');
+    final meta=await columns(db);
+    final out=<String,List<Map<String,Object?>>>{};
+    var count=0, rawSize=0;
+    for(final table in backupTables){
+      final list=tables[table]; final fields=meta[table]!;
+      if(list is! List)throw const FormatException('جدول غير صالح');
+      count+=list.length;if(count>maxBackupRows)throw const FormatException('عدد السجلات يتجاوز الحد');
+      out[table]=[];
+      for(final row in list){
+        if(row is! Map||row.length!=fields.length||!fields.keys.every(row.containsKey))throw const FormatException('حقول النسخة غير مطابقة');
+        final result=<String,Object?>{};
+        for(final e in fields.entries){
+          final v=row[e.key];
+          if(v==null){result[e.key]=null;continue;}
+          switch(e.value){
+            case 'INTEGER': if(v is! int)throw const FormatException('عدد صحيح غير صالح');rawSize+=utf8.encode(v.toString()).length;result[e.key]=v;break;
+            case 'REAL': if(v is! num||!v.isFinite)throw const FormatException('قيمة رقمية غير صالحة');rawSize+=utf8.encode(v.toString()).length;result[e.key]=v;break;
+            case 'TEXT': if(v is! String)throw const FormatException('نص غير صالح');rawSize+=utf8.encode(v.toString()).length;result[e.key]=v;break;
+            case 'BLOB':
+              if(v is! Map||v.length!=1||v['blob'] is! String)throw const FormatException('مرفق غير صالح');
+              final b=base64Decode(v['blob'] as String);
+              if(b.isEmpty||b.length>_maxBlobBytes)throw const FormatException('حجم المرفق غير مدعوم');
+              rawSize+=b.length;result[e.key]=b;break;
+            default: throw const FormatException('نوع حقل غير مدعوم');
+          }
+        }
+        if((fields.containsKey('id')&&result['id']==null)||(fields.containsKey('survey_id')&&result['survey_id']==null)||(fields.containsKey('slot')&&result['slot']==null))throw const FormatException('معرف سجل مفقود');
+        if(rawSize>_maxRawBytes)throw const FormatException('حجم البيانات الخام يتجاوز الحد');
+        out[table]!.add(result);
+      }
+    }
+    if(out['office_settings']!.length!=1||out['office_settings']!.single['id']!=1)throw const FormatException('إعدادات المكتب غير صالحة');
+    final seq=<String,int>{};
+    for(final e in (raw['sequences'] as Map).entries){
+      if(!sequenceTables.contains(e.key)||e.value is! int||(e.value as int)<0)throw const FormatException('تسلسل غير صالح');
+      seq[e.key as String]=e.value as int;
+    }
+    for(final t in sequenceTables){for(final r in out[t]!){if(r['id'] is! int||(r['id'] as int)<=0||(r['id'] as int)>(seq[t]??0))throw const FormatException('تسلسل السجلات غير مطابق');}}
+    return BackupSnapshot(raw['createdAt'] as String,out,seq);
+  }
+  Future<void> _replace(DatabaseExecutor tx, BackupSnapshot snapshot, {bool preserveSequence=false}) async {
+    // Do not reissue IDs that have already existed on this database after restoring an older backup.
+    final previousSequences = <String,int>{};
+    if(preserveSequence){
+      for(final row in await tx.query('sqlite_sequence')){
+        final name=row['name'] as String;
+        if(sequenceTables.contains(name))previousSequences[name]=row['seq'] as int;
+      }
+    }
+    for(final table in backupTables.reversed){await tx.delete(table);}
+    for(final table in backupTables){for(final row in snapshot.tables[table]!){await tx.insert(table,row);}}
+    await tx.delete('sqlite_sequence');
+    for(final name in {...snapshot.sequences.keys,...previousSequences.keys}){
+      final saved=snapshot.sequences[name]??0;
+      final previous=previousSequences[name]??0;
+      await tx.insert('sqlite_sequence',{'name':name,'seq':saved>previous?saved:previous});
+    }
+    await checkDb(tx);
+  }
+  Future<void> preflight(BackupSnapshot snapshot) async {
+    final statements=(jsonDecode(await rootBundle.loadString('assets/schema_statements.json')) as List).cast<String>();
+    final temp=await openDatabase(inMemoryDatabasePath,singleInstance:false,version:1,onConfigure:(d)=>d.execute('PRAGMA foreign_keys=ON'),onCreate:(d,_) async {for(final s in statements){await d.execute(s);}});
+    try{await temp.transaction((tx)=>_replace(tx,snapshot));}finally{await temp.close();}
+  }
+  Future<void> restore(BackupSnapshot snapshot)=>db.transaction((tx)=>_replace(tx,snapshot,preserveSequence:true));
+}
+class BackupFiles {
+  static const channel=MethodChannel('agriculture_field/backup');
+  static Future<bool> save(Uint8List payload,String password) async => await channel.invokeMethod<bool>('save',{'payload':payload,'password':password})??false;
+  static Future<Uint8List?> open(String password)=>channel.invokeMethod<Uint8List>('open',{'password':password});
+}
