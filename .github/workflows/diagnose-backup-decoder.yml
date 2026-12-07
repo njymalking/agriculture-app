@@ -45,6 +45,34 @@ jobs:
             readelf -Ws diagnostic-input/arm64-v8a/libflutter.so | grep -Ei 'Dart|Snapshot|VmIsolate|Isolate' || true
           } > analysis-output/elf-report.txt 2>&1
 
+      - name: Extract exact backup decoder source from archived project
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import hashlib
+          archive = Path('Agricultural_Flutter_v0.7.0_Build_Candidate-1.zip')
+          if not archive.is_file():
+              raise SystemExit('Source archive missing')
+          print('SOURCE ZIP SHA256:', hashlib.sha256(archive.read_bytes()).hexdigest())
+          with ZipFile(archive) as z:
+              matches = [n for n in z.namelist() if n.endswith('/lib/backup_repository.dart') or n == 'lib/backup_repository.dart']
+              if len(matches) != 1:
+                  raise SystemExit(f'Expected one backup_repository.dart, found: {matches}')
+              source = z.read(matches[0]).decode('utf-8')
+              out = Path('analysis-output/backup_repository.dart.txt')
+              out.write_text(source, encoding='utf-8')
+              print('EXTRACTED:', matches[0], 'BYTES:', len(source.encode()))
+              for name in z.namelist():
+                  if name.endswith(('/lib/backup_page.dart', '/lib/database.dart')):
+                      data = z.read(name).decode('utf-8', errors='replace')
+                      target = Path('analysis-output') / (Path(name).name + '.txt')
+                      target.write_text(data, encoding='utf-8')
+                      print('EXTRACTED:', name, 'BYTES:', len(data.encode()))
+          PY
+
       - name: Install static analysis dependencies
         run: |
           sudo apt-get update
