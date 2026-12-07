@@ -64,7 +64,7 @@ Blutter prerequisite missing: _kDartVmSnapshotData is not exported in libapp.so 
 === FILE INDEX ===
 analysis-output/REPORT.txt 2318 bytes
 analysis-output/backup_repository.dart.txt 8463 bytes
-analysis-output/blutter-run.log 300805 bytes
+analysis-output/blutter-run.log 300804 bytes
 analysis-output/blutter-status.txt 97 bytes
 analysis-output/decoder-focused.txt 1914 bytes
 analysis-output/elf-report.txt 3955 bytes
