@@ -28,14 +28,17 @@ def repository(source):
   Future<void>? _attachmentsSchemaReady;
 
   Future<void> ensureSchema({bool attachments = false}) {
-    if (attachments) {
-      return _attachmentsSchemaReady ??= _ensureSchemaNow(attachments: true).catchError((Object error, StackTrace stack) {
-        _attachmentsSchemaReady = null;
-        Error.throwWithStackTrace(error, stack);
-      });
-    }
-    return _schemaReady ??= _ensureSchemaNow(attachments: false).catchError((Object error, StackTrace stack) {
+    // Serialize all schema work on this repository/database connection.
+    // The attachment migration must never race the core report migration.
+    final core = _schemaReady ??= _ensureSchemaNow(attachments: false).catchError((Object error, StackTrace stack) {
       _schemaReady = null;
+      Error.throwWithStackTrace(error, stack);
+    });
+    if (!attachments) return core;
+    return _attachmentsSchemaReady ??= core.then((_) {
+      return _ensureSchemaNow(attachments: true);
+    }).catchError((Object error, StackTrace stack) {
+      _attachmentsSchemaReady = null;
       Error.throwWithStackTrace(error, stack);
     });
   }
