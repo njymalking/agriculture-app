@@ -19,27 +19,35 @@ String _table(List<int> widths,List<String> rows,{bool borders=true})=>'<w:tbl><
 
 Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
   if(reports.isEmpty||reports.length>10)throw const FormatException('اختر من تقرير واحد إلى 10 تقارير');
-  final rawSize=reports.fold<int>(0,(sum,r)=>sum+r.images.fold<int>(0,(a,b)=>a+b.bytes.length)+logoKeys.fold<int>(0,(a,k)=>a+((r.values[k] as Uint8List?)?.length??0)));
-  if(rawSize>15000000)throw const FormatException('الصور تتجاوز حد التصدير؛ اختر تقارير أقل');
   final files=<String,Uint8List>{};
   void add(String path,String content)=>files[path]=Uint8List.fromList(utf8.encode(content));
   final relationships=<String>[];
-  var imageId=0;
+  final mediaCache=<String,({String rel,String name,int w,int h})>{};
+  var mediaId=0, drawingId=0, uniqueMediaBytes=0;
   Future<String> picture(Uint8List bytes,String alt,int maxW,int maxH)async{
     validateImage(bytes);
-    final codec=await ui.instantiateImageCodec(bytes);
-    int w,h;
-    try{final f=await codec.getNextFrame();try{w=f.image.width;h=f.image.height;}finally{f.image.dispose();}}finally{codec.dispose();}
-    final ratio=w/h;
-    final width=(maxH*ratio<maxW?maxH*ratio:maxW.toDouble()).round();
+    final key=bytes.length.toString()+':'+base64Encode(bytes);
+    var entry=mediaCache[key];
+    if(entry==null){
+      uniqueMediaBytes+=bytes.length;
+      if(uniqueMediaBytes>15000000)throw const FormatException('الصور تتجاوز حد التصدير؛ اختر تقارير أقل');
+      final codec=await ui.instantiateImageCodec(bytes);
+      int w,h;
+      try{final f=await codec.getNextFrame();try{w=f.image.width;h=f.image.height;}finally{f.image.dispose();}}finally{codec.dispose();}
+      if(w<=0||h<=0)throw const FormatException('أبعاد الصورة غير صالحة');
+      final id=++mediaId;
+      final name='image'+id.toString()+(imageMime(bytes)=='image/png'?'.png':'.jpg');
+      final rel='rId'+id.toString();
+      files['word/media/'+name]=bytes;
+      relationships.add('<Relationship Id="'+rel+'" Type="'+_r+'/image" Target="media/'+name+'"/>');
+      entry=(rel:rel,name:name,w:w,h:h);
+      mediaCache[key]=entry;
+    }
+    final ratio=entry.w/entry.h;
+    final width=(maxH*ratio<maxW?maxH*ratio:maxW.toDouble()).round().clamp(1,maxW);
     final height=(width/ratio).round().clamp(1,maxH);
-    final id=++imageId;
-    final name='image'+id.toString()+(imageMime(bytes)=='image/png'?'.png':'.jpg');
-    final rel='rId'+id.toString();
-    files['word/media/'+name]=bytes;
-    relationships.add('<Relationship Id="'+rel+'" Type="'+_r+'/image" Target="media/'+name+'"/>');
-    final cx=(width*635).toString(),cy=(height*635).toString(),n=id.toString();
-    return '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+n+'" name="Image '+n+'" descr="'+xmlText(alt)+'"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+n+'" name="'+name+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rel+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+    final cx=(width*635).toString(),cy=(height*635).toString(),n=(++drawingId).toString();
+    return '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+n+'" name="Image '+n+'" descr="'+xmlText(alt)+'"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+n+'" name="'+entry.name+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+entry.rel+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></wp:drawing></w:r></w:p>';
   }
   final body=StringBuffer();
   const widths=[2300,1200,1200,1900,3400];
@@ -50,7 +58,7 @@ Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
     final head=<String>[];
     for(final k in ['right','center','left']){
       final b=v[k+'_logo'] as Uint8List?;
-      head.add(_cell((b==null?'':await picture(b,'شعار '+k,3000,1200))+_p(k=='center'?'بسم الله الرحمن الرحيم':v[k+'_header'],bold:true,align:'center'),3333));
+      head.add(_cell((b==null||b.isEmpty?'':await picture(b,'شعار '+k,3000,1200))+_p(k=='center'?'بسم الله الرحمن الرحيم':v[k+'_header'],bold:true,align:'center'),3333));
     }
     body.write(_table([3333,3333,3333],[_row(head)],borders:false));
     body.write(_p('التقرير الفني — '+(r.id?.toString()??''),bold:true,size:26,align:'center'));

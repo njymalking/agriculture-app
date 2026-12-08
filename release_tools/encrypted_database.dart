@@ -74,6 +74,7 @@ Future<Database> openAgricultureDatabase(String password, {String? directory}) a
     onConfigure:(d) async {
       await d.execute('PRAGMA foreign_keys=ON');
       await d.rawQuery('PRAGMA journal_mode=DELETE');
+      await d.rawQuery('PRAGMA busy_timeout=5000');
     },
     onCreate:(d,_) async {for(final sql in statements) await d.execute(sql);},
     onDowngrade:(d,a,b) async {throw StateError('Unsupported downgrade');});
@@ -92,10 +93,9 @@ Future<Database> openAgricultureDatabase(String password, {String? directory}) a
     if(!encryptedExists) {
       if(await File(tempPath).exists()) {
         if(!legacyExists) throw StateError('Incomplete migration; recovery required');
-        // Verify the existing staging file can be opened using the chosen
-        // passphrase before discarding it. Never touch the legacy source.
-        final stale=await openCipher(tempPath);
-        try {await _verify(stale);} finally {await stale.close();}
+        // Legacy plaintext source is already verified intact above, so any
+        // leftover staging file from an interrupted migration is safe to discard
+        // even if it was partially written or used a different passphrase.
         await deleteDatabase(tempPath);
       }
       if(old==null) {
@@ -131,6 +131,9 @@ Future<Database> openAgricultureDatabase(String password, {String? directory}) a
       final probe=await openDatabase(finalPath,password:password,readOnly:true,singleInstance:false);
       try { await _verify(probe); } finally { await probe.close(); }
       destination=await openCipher(finalPath);
+      if(await File(tempPath).exists()) {
+        try { await deleteDatabase(tempPath); } catch (_) {}
+      }
     }
     final result=destination;
     if(result==null) throw StateError('Database not opened');
@@ -139,6 +142,7 @@ Future<Database> openAgricultureDatabase(String password, {String? directory}) a
     if(header.length!=16 || listEquals(header,ascii.encode('SQLite format 3\u0000'))) {
       throw StateError('Database header not encrypted');
     }
+    await result.execute('INSERT OR IGNORE INTO office_settings(id) VALUES(1)');
     if(old!=null) {
       await _compare(old,result);
       await old.close();

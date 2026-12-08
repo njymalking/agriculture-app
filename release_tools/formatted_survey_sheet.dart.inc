@@ -2,7 +2,7 @@
 String formattedSurveySheetXml(List<List<Object?>> rows,{required bool matrix}){
   if(rows.isEmpty||rows.length>1048576||rows.first.isEmpty||rows.first.length>16384||rows.any((r)=>r.length!=rows.first.length))throw ArgumentError('Invalid survey workbook dimensions');
   final cols=rows.first.length;
-  final freeze=matrix?2:4;
+  final freeze=(matrix?2:4).clamp(1,cols);
   final widths=List<int>.generate(cols,(j){
     if(matrix)return j==0?12:j==1?54:30;
     if(j==0)return 13;

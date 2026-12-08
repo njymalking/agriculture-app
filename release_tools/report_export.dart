@@ -16,7 +16,7 @@ Future<String> batchReportHtml(List<ReportData> reports) async {
   final list=<Map<String,Object?>>[];
   for(final report in reports){
     final values=<String,Object?>{for(final k in [...reportFields.keys,...headerKeys,'status','id'])k:report.values[k]};
-    for(final k in logoKeys){final b=report.values[k] as Uint8List?;if(b!=null)values[k]=imageUri(b);}
+    for(final k in logoKeys){final b=report.values[k] as Uint8List?;if(b!=null&&b.isNotEmpty)values[k]=imageUri(b);}
     list.add({'values':values,'images':[for(final a in report.images){'src':imageUri(a.bytes),'caption':a.caption}],'beneficiary_names':decodeBeneficiaries(report.values[beneficiaryColumn]).values.toList()});
   }
   final html=template.replaceFirst('__BENEFICIARY_NAMES__','[]').replaceFirst('__REPORT_JSON__',safeJson({'reports':list}));

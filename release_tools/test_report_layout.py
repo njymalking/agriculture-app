@@ -55,11 +55,51 @@ def case(page, folder, count, mode):
         assert len(PdfReader(str(name)).pages)==result['pages'],result
     return dict(count=count,mode=mode,pages=result['pages'])
 
+def batch_case(page, folder):
+    reports = []
+    long_desc = ' '.join(['وصف تفصيلي للنشاط الميداني الزراعي وتدريب المزارعين وتوزيع البذور المحسنة'] * 45)
+    for idx, count in enumerate((0, 3, 2)):
+        dims = [(800,450)]*count if idx == 1 else [(160,120)]*count
+        vals = dict(
+            id=idx + 1,
+            status='approved',
+            activity_date=f'2026-12-0{idx+1}',
+            governorate='محافظة اختبار',
+            district='مديرية اختبار',
+            description=long_desc if idx == 0 else f'نشاط اصطناعي متعدد التقارير {idx+1}',
+            indicator='اختبار',
+            unit='هكتار',
+            achieved=idx + 1,
+            right_logo=png(120, 120),
+            left_logo=png(120, 120),
+        )
+        reports.append(dict(
+            values=vals,
+            images=[dict(src=png(w, h), caption=f'صورة اختبار {idx+1}-{i+1}') for i, (w, h) in enumerate(dims)],
+            beneficiary_names=[f'مزارع متعدد {i+1}' for i in range(12)] if idx == 2 else [],
+        ))
+    html = folder / 'batch-multi.html'
+    html.write_text(
+        TEMPLATE.replace('__BENEFICIARY_NAMES__', '[]').replace('__REPORT_JSON__', json.dumps({'reports': reports}, ensure_ascii=False)),
+        encoding='utf-8',
+    )
+    page.goto(html.as_uri(), wait_until='load')
+    page.wait_for_function('window.reportReady === true', timeout=30000)
+    pages = page.locator('.page').count()
+    assert page.locator('table.body').count() == 3
+    assert page.locator('.beneficiary-name').count() == 12
+    assert pages >= 4, pages
+    name = OUT / 'report-batch-3.pdf'
+    page.pdf(path=str(name), prefer_css_page_size=True, print_background=True)
+    assert len(PdfReader(str(name)).pages) == pages
+    return dict(count='batch-3', mode='multi', pages=pages)
+
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1200,'height':1500})
     page.emulate_media(media='print')
     results=[case(page,Path(tmp),n,m) for m in ('wide','mixed') for n in (0,1,2,3,4,5,6,7,8,24)]
+    results.append(batch_case(page,Path(tmp)))
     browser.close()
     (OUT/'report_layout_tests.json').write_text(json.dumps(results,indent=2))
     print(f'{len(results)} Chromium print layout cases passed.')

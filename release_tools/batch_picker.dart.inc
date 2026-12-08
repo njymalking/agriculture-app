@@ -7,15 +7,23 @@
       else{
         final available=await widget.repo.list();
         if(!mounted)return;
+        if(available.isEmpty){message(context,'لا توجد تقارير متاحة للتصدير');return;}
         final chosen=<int>{};
         var query='';
         final answer=await showDialog<List<int>>(context:context,builder:(d)=>StatefulBuilder(builder:(d,refresh){
-          final visible=available.where((r)=>query.isEmpty||r['description'].toString().contains(query)||r['id'].toString()==query||r['activity_date'].toString().contains(query)).toList();
-          return AlertDialog(title:Text('اختيار التقارير ('+chosen.length.toString()+'/10)'),content:SizedBox(width:480,height:400,child:Column(children:[
-            TextField(decoration:const InputDecoration(labelText:'بحث بالرقم أو النشاط أو التاريخ'),onChanged:(v)=>refresh(()=>query=v.trim())),
-            Expanded(child:ListView.builder(itemCount:visible.length,itemBuilder:(c,i){
+          final visible=available.where((r)=>query.isEmpty||clean(r['description']).contains(query)||r['id'].toString()==query||clean(r['activity_date']).contains(query)||clean(r['governorate']).contains(query)||clean(r['district']).contains(query)||clean(r['indicator']).contains(query)).toList();
+          final maxH=(MediaQuery.of(d).size.height*0.55).clamp(220.0,420.0);
+          return AlertDialog(title:Text('اختيار التقارير ('+chosen.length.toString()+'/10)'),content:SizedBox(width:480,height:maxH,child:Column(children:[
+            TextField(decoration:const InputDecoration(labelText:'بحث بالرقم أو النشاط أو التاريخ أو الموقع',prefixIcon:Icon(Icons.search)),onChanged:(v)=>refresh(()=>query=v.trim())),
+            const SizedBox(height:6),
+            Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+              TextButton(onPressed:visible.isEmpty?null:()=>refresh((){for(final r in visible){if(chosen.length>=10)break;chosen.add(r['id'] as int);}}),child:const Text('تحديد الظاهر (حتى 10)')),
+              TextButton(onPressed:chosen.isEmpty?null:()=>refresh(()=>chosen.clear()),child:const Text('مسح التحديد')),
+            ]),
+            Expanded(child:visible.isEmpty?const Center(child:Text('لا توجد تقارير مطابقة')):ListView.builder(itemCount:visible.length,itemBuilder:(c,i){
               final r=visible[i],id=r['id'] as int;
-              return CheckboxListTile(value:chosen.contains(id),title:Text(clean(r['description'])),subtitle:Text(id.toString()+' • '+clean(r['activity_date'])+' • '+(r['status']=='approved'?'معتمد':'مسودة')),onChanged:(v)=>refresh((){if(v==true){if(chosen.length<10)chosen.add(id);}else{chosen.remove(id);}}));
+              final title=clean(r['description']).isEmpty?'تقرير دون وصف':clean(r['description']);
+              return CheckboxListTile(value:chosen.contains(id),title:Text(title,maxLines:2,overflow:TextOverflow.ellipsis),subtitle:Text(id.toString()+' • '+clean(r['activity_date'])+' • '+(r['status']=='approved'?'معتمد':'مسودة')),onChanged:(v)=>refresh((){if(v==true){if(chosen.length<10)chosen.add(id);}else{chosen.remove(id);}}));
             })),
           ])),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:const Text('إلغاء')),FilledButton(onPressed:chosen.isEmpty?null:()=>Navigator.pop(d,available.map((r)=>r['id'] as int).where(chosen.contains).toList()),child:const Text('متابعة'))]);
         }));

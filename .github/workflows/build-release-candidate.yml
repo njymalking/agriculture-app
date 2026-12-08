@@ -629,6 +629,19 @@ jobs:
       - name: Add editable Word and batch report exports
         run: python3 release_tools/apply_batch_exports.py
 
+      - name: Harden technical-report database schema compatibility
+        run: python3 release_tools/apply_report_db_hardening.py
+
+      - name: Apply v1.0.4 multi-report, backup/restore, and database fixes
+        run: python3 release_tools/apply_v104_fixes.py
+
+      - name: Verify schema contract, SQLite backup, and local-timezone statistics
+        run: |
+          python3 source/tools/verify_contract.py
+          python3 source/tools/test_backup_sql.py
+          python3 source/tools/test_statistics.py
+          python3 source/tools/test_build_setup.py
+
       - name: Add owner-signed offline license gate
         env:
           AGRI_LICENSE_PUBLIC_KEY: ${{ vars.AGRI_LICENSE_PUBLIC_KEY }}

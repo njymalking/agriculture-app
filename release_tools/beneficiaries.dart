@@ -9,6 +9,7 @@ const addBeneficiaryColumn='ALTER TABLE technical_reports ADD COLUMN beneficiari
 Map<int,String> decodeBeneficiaries(Object? raw) {
   if(raw==null)return {};
   if(raw is! String || raw.length>150000)throw const FormatException('بيانات المستفيدين غير صالحة');
+  if(raw.trim().isEmpty)return {};
   final decoded=jsonDecode(raw);
   if(decoded is! List||decoded.length>maxBeneficiaries)throw const FormatException('قائمة المستفيدين غير صالحة');
   final result=<int,String>{};
