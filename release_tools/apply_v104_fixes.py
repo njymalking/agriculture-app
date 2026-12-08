@@ -346,6 +346,12 @@ import javax.crypto.BadPaddingException""",
             view.loadUrl(localDocUrl)""",
         "ReportPrintActivity streaming loader",
     )
+    s = rep(
+        s,
+        '} catch(e:Exception){Toast.makeText(this,"تعذر فتح التقرير",Toast.LENGTH_LONG).show();finish()}',
+        '} catch(e:Exception){android.util.Log.e("ReportPrintActivity","Failed to initialize report preview",e);Toast.makeText(this,"تعذر فتح التقرير ("+e.javaClass.simpleName+")",Toast.LENGTH_LONG).show();finish()}',
+        "ReportPrintActivity initialization diagnostics",
+    )
     return s
 
 
