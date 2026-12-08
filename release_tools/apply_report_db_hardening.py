@@ -182,6 +182,36 @@ def repository(source):
         "        await tx.execute('INSERT OR IGNORE INTO office_settings(id) VALUES(1)');\n        final settings=(await tx.query('office_settings',where:'id=1')).single;",
         "save office settings lookup",
     )
+
+    source = rep(
+        source,
+        """  Future<List<Map<String,Object?>>> list({String search='',String? status}) async {
+    await ensureSchema();
+    final q=search.trim();
+    return db.rawQuery('''SELECT r.id,r.activity_date,r.display_hijri_date,r.description,r.indicator,r.achieved,r.unit,r.status,l.governorate,l.district,l.isolation,l.village FROM technical_reports r LEFT JOIN locations l ON l.id=r.location_id WHERE (? IS NULL OR r.status=?) AND (?='' OR instr(CAST(r.id AS TEXT),?)>0 OR instr(coalesce(r.description,''),?)>0 OR instr(coalesce(r.indicator,''),?)>0 OR instr(coalesce(l.governorate,''),?)>0 OR instr(coalesce(l.district,''),?)>0) ORDER BY r.activity_date DESC,r.id DESC''',[status,status,q,q,q,q,q,q]);
+  }""",
+        """  Future<List<Map<String,Object?>>> list({String search='',String? status}) async {
+    await ensureSchema();
+    final q=search.trim();
+    final where = <String>[];
+    final args = <Object?>[];
+    if (status != null && status.trim().isNotEmpty) {
+      where.add('r.status = ?');
+      args.add(status.trim());
+    }
+    if (q.isNotEmpty) {
+      where.add("(instr(CAST(r.id AS TEXT),?)>0 OR instr(coalesce(r.description,''),?)>0 OR instr(coalesce(r.indicator,''),?)>0 OR instr(coalesce(l.governorate,''),?)>0 OR instr(coalesce(l.district,''),?)>0)");
+      args.addAll(List<Object?>.filled(5, q));
+    }
+    final filter = where.isEmpty ? '' : 'WHERE \${where.join(' AND ')}';
+    return db.rawQuery(
+      'SELECT r.id,r.activity_date,r.display_hijri_date,r.description,r.indicator,r.achieved,r.unit,r.status,l.governorate,l.district,l.isolation,l.village FROM technical_reports r LEFT JOIN locations l ON l.id=r.location_id \$filter ORDER BY r.activity_date DESC,r.id DESC',
+      args,
+    );
+  }""",
+        "avoid null SQLCipher bindings in report list",
+    )
+
     return source
 
 
