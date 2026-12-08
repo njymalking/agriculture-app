@@ -309,19 +309,12 @@ import javax.crypto.BadPaddingException""",
                 }catch(e:Exception){Toast.makeText(this,"تعذر فتح الطباعة",Toast.LENGTH_LONG).show()}
             }
             view.loadDataWithBaseURL(null,f.readText(Charsets.UTF_8),"text/html","UTF-8",null)""",
-        """            val localDocUrl = "https://report.local/document.html"
-            view.settings.apply { javaScriptEnabled=true; allowFileAccess=false; allowContentAccess=false; blockNetworkLoads=false; textZoom=100; builtInZoomControls=true; displayZoomControls=false; useWideViewPort=true; loadWithOverviewMode=true; domStorageEnabled=false }
+        """            // Render the already-validated local HTML directly. The previous custom HTTPS
+            // interception URL could fail during WebView startup on some Android providers.
+            view.settings.apply { javaScriptEnabled=true; allowFileAccess=false; allowContentAccess=false; blockNetworkLoads=true; textZoom=100; builtInZoomControls=true; displayZoomControls=false; useWideViewPort=true; loadWithOverviewMode=true; domStorageEnabled=false }
             view.webViewClient=object:WebViewClient(){
                 override fun shouldOverrideUrlLoading(v:WebView,request:WebResourceRequest):Boolean=true
                 override fun shouldInterceptRequest(v:WebView,request:WebResourceRequest):WebResourceResponse? {
-                    val url=request.url.toString()
-                    if(url==localDocUrl) {
-                        return try {
-                            WebResourceResponse("text/html","UTF-8",f.inputStream())
-                        } catch (_: Exception) {
-                            WebResourceResponse("text/plain","UTF-8",ByteArrayInputStream(ByteArray(0)))
-                        }
-                    }
                     val scheme=request.url.scheme
                     return if(scheme=="data" || scheme=="about") null else WebResourceResponse("text/plain","UTF-8",ByteArrayInputStream(ByteArray(0)))
                 }
@@ -341,9 +334,9 @@ import javax.crypto.BadPaddingException""",
                     val title=intent.getStringExtra("title") ?: "تقرير فني"
                     val manager=getSystemService(PRINT_SERVICE) as PrintManager
                     manager.print(title,view.createPrintDocumentAdapter(title),PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).setMinMargins(PrintAttributes.Margins.NO_MARGINS).setColorMode(PrintAttributes.COLOR_MODE_COLOR).build())
-                }catch(e:Exception){Toast.makeText(this,"تعذر فتح الطباعة",Toast.LENGTH_LONG).show()}
+                }catch(e:Exception){android.util.Log.e("ReportPrintActivity","PrintManager failed",e);Toast.makeText(this,"تعذر فتح الطباعة",Toast.LENGTH_LONG).show()}
             }
-            view.loadUrl(localDocUrl)""",
+            view.loadDataWithBaseURL(null,f.readText(Charsets.UTF_8),"text/html","UTF-8",null)""",
         "ReportPrintActivity streaming loader",
     )
     s = rep(
