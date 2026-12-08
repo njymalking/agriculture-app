@@ -709,7 +709,21 @@ jobs:
 
       - name: Test and build original contract
         working-directory: source
-        run: python3 tools/build_candidate.py
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("test/backup_test.dart")
+          source = path.read_text(encoding="utf-8")
+          wrong = "isLessThanOrEqualTo("
+          correct = "lessThanOrEqualTo("
+          count = source.count(wrong)
+          if count != 1:
+              raise SystemExit(f"Expected exactly one obsolete matcher, found {count}")
+          path.write_text(source.replace(wrong, correct), encoding="utf-8")
+          print("FIXED: backup test now uses the supported lessThanOrEqualTo matcher.")
+          PY
+          python3 tools/build_candidate.py
 
       - name: Validate generated Excel workbooks independently
         run: |
