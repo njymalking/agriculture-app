@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,13 +120,14 @@ void main() {
         () => ReportRepository(db).list(),
       );
       expect(migratedRows, isNotNull);
-      expect(migratedRows, hasLength(1));
-      expect(migratedRows!.single['id'], 41);
+      final rows = migratedRows!;
+      expect(rows, hasLength(1));
+      expect(rows.single['id'], 41);
 
       await tester.pumpWidget(
         MaterialApp(
           home: ReportsPage(
-            repo: _CachedReportRepository(db, migratedRows),
+            repo: _CachedReportRepository(db, rows),
           ),
         ),
       );

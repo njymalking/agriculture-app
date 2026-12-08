@@ -9,7 +9,7 @@
       var query='';
       final result=await showDialog<Map<int,String>>(context:context,builder:(dialog)=>StatefulBuilder(builder:(dialog,refresh){
         final visible=rows.where((r)=>query.isEmpty||clean(r['full_name']).contains(query)||r['id'].toString()==query||clean(r['governorate']).contains(query)||clean(r['district']).contains(query)).toList();
-        final maxH=(MediaQuery.of(dialog).size.height*0.55).clamp(220.0,420.0);
+        final maxH=(MediaQuery.of(dialog).size.height*0.55).clamp(220.0,420.0).toDouble();
         return AlertDialog(
           title:Text('اختيار المستفيدين ('+chosen.length.toString()+')'),
           content:SizedBox(width:480,height:maxH,child:Column(children:[

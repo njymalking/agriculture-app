@@ -12,7 +12,7 @@
         var query='';
         final answer=await showDialog<List<int>>(context:context,builder:(d)=>StatefulBuilder(builder:(d,refresh){
           final visible=available.where((r)=>query.isEmpty||clean(r['description']).contains(query)||r['id'].toString()==query||clean(r['activity_date']).contains(query)||clean(r['governorate']).contains(query)||clean(r['district']).contains(query)||clean(r['indicator']).contains(query)).toList();
-          final maxH=(MediaQuery.of(d).size.height*0.55).clamp(220.0,420.0);
+          final maxH=(MediaQuery.of(d).size.height*0.55).clamp(220.0,420.0).toDouble();
           return AlertDialog(title:Text('اختيار التقارير ('+chosen.length.toString()+'/10)'),content:SizedBox(width:480,height:maxH,child:Column(children:[
             TextField(decoration:const InputDecoration(labelText:'بحث بالرقم أو النشاط أو التاريخ أو الموقع',prefixIcon:Icon(Icons.search)),onChanged:(v)=>refresh(()=>query=v.trim())),
             const SizedBox(height:6),
