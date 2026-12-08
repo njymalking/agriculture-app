@@ -749,7 +749,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Build optimized ARM64 test APK
+      - name: Build universal Android test APK
         working-directory: source
         env:
           AGRI_LICENSE_PUBLIC_KEY: ${{ vars.AGRI_LICENSE_PUBLIC_KEY }}
@@ -758,7 +758,7 @@ jobs:
           printf '%s\n' '-keep class net.sqlcipher.** { *; }' '-keep class net.zetetic.database.sqlcipher.** { *; }' >> android/app/proguard-rules.pro
           mkdir -p build_evidence
           (cd android && ./gradlew --version) | tee build_evidence/release-gradle-version.log
-          LINT_PRINT_STACKTRACE=true flutter build apk --release --target-platform android-arm64 --build-name 1.0.4 --build-number 13 2>&1 | tee build_evidence/release-build.log
+          LINT_PRINT_STACKTRACE=true flutter build apk --release --build-name 1.0.4 --build-number 13 2>&1 | tee build_evidence/release-build.log
           mkdir -p candidate
           cp build/app/outputs/flutter-apk/app-release.apk candidate/Agricultural_v1.0.4_LICENSED_B13_TEST_ONLY.apk
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -849,7 +849,7 @@ jobs:
       - name: Upload optimized candidate APK
         uses: actions/upload-artifact@v6
         with:
-          name: agriculture-v1.0.4-licensed-b13-arm64-test-only
+          name: agriculture-v1.0.4-licensed-b13-universal-test-only
           path: source/candidate/
           if-no-files-found: error
           retention-days: 14
