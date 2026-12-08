@@ -185,6 +185,34 @@ def repository(source):
     return source
 
 
+def integration(source):
+    source = rep(
+        source,
+        "import 'package:agriculture_field/backup_repository.dart';",
+        "import 'package:agriculture_field/backup_repository.dart';\\nimport 'package:agriculture_field/report_repository.dart';",
+        "Android report repository import",
+    )
+    return rep(
+        source,
+        "      final encrypted=await openAgricultureDatabase(pass,directory:dir.path);\\n      try {",
+        """      final encrypted=await openAgricultureDatabase(pass,directory:dir.path);
+      final reportRepo = ReportRepository(encrypted);
+      final reportResults = await Future.wait([
+        reportRepo.list(),
+        reportRepo.load(report),
+      ]);
+      final reportRows = reportResults[0] as List<Map<String, Object?>>;
+      final loadedReport = reportResults[1] as ReportData;
+      expect(reportRows, hasLength(1));
+      expect(reportRows.single['id'], report);
+      expect(reportRows.single['description'], 'QA only');
+      expect(loadedReport.id, report);
+      expect(loadedReport.images, hasLength(1));
+      try {""",
+        "Android encrypted report list/load concurrency",
+    )
+
+
 def pages(source):
     source = rep(
         source,
@@ -231,5 +259,6 @@ String reportLoadCode(Object? error) {
 
 edit("lib/report_repository.dart", repository)
 edit("lib/report_pages.dart", pages)
+edit("integration_test/encrypted_android_test.dart", integration)
 shutil.copy2(TOOLS / "report_schema_migration_test.dart", ROOT / "test" / "report_schema_migration_test.dart")
 print("Report database compatibility hardening and regression test installed.")
