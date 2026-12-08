@@ -501,6 +501,17 @@ def fix_backup_page(s):
 }""",
         "backup password visibility toggle",
     )
+    s = rep(
+        s,
+        """    }catch(e){if(mounted)setState(()=>message='تعذر إتمام العملية ($stage). نوع الخطأ: ${e.runtimeType}.');}finally{if(mounted)setState(()=>busy=false);}""",
+        """    }catch(e,stack){
+      if(mounted){
+        final trace=stack.toString().split('\\n').take(8).join('\\n');
+        setState(()=>message='تعذر إتمام العملية ($stage). نوع الخطأ: ${e.runtimeType}.\\nالتفاصيل: $e\\n$trace');
+      }
+    }finally{if(mounted)setState(()=>busy=false);}""",
+        "backup restore stack diagnostics",
+    )
     return s
 
 
