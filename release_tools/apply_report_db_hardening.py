@@ -203,9 +203,9 @@ def repository(source):
       where.add("(instr(CAST(r.id AS TEXT),?)>0 OR instr(coalesce(r.description,''),?)>0 OR instr(coalesce(r.indicator,''),?)>0 OR instr(coalesce(l.governorate,''),?)>0 OR instr(coalesce(l.district,''),?)>0)");
       args.addAll(List<Object?>.filled(5, q));
     }
-    final filter = where.isEmpty ? '' : 'WHERE \${where.join(' AND ')}';
+    final filter = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}';
     return db.rawQuery(
-      'SELECT r.id,r.activity_date,r.display_hijri_date,r.description,r.indicator,r.achieved,r.unit,r.status,l.governorate,l.district,l.isolation,l.village FROM technical_reports r LEFT JOIN locations l ON l.id=r.location_id \$filter ORDER BY r.activity_date DESC,r.id DESC',
+      'SELECT r.id,r.activity_date,r.display_hijri_date,r.description,r.indicator,r.achieved,r.unit,r.status,l.governorate,l.district,l.isolation,l.village FROM technical_reports r LEFT JOIN locations l ON l.id=r.location_id $filter ORDER BY r.activity_date DESC,r.id DESC',
       args,
     );
   }""",
