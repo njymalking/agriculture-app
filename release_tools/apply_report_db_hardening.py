@@ -189,12 +189,12 @@ def integration(source):
     source = rep(
         source,
         "import 'package:agriculture_field/backup_repository.dart';",
-        "import 'package:agriculture_field/backup_repository.dart';\\nimport 'package:agriculture_field/report_repository.dart';",
+        "import 'package:agriculture_field/backup_repository.dart';\nimport 'package:agriculture_field/report_repository.dart';",
         "Android report repository import",
     )
     return rep(
         source,
-        "      final encrypted=await openAgricultureDatabase(pass,directory:dir.path);\\n      try {",
+        "      final encrypted=await openAgricultureDatabase(pass,directory:dir.path);\n      try {",
         """      final encrypted=await openAgricultureDatabase(pass,directory:dir.path);
       final reportRepo = ReportRepository(encrypted);
       final reportResults = await Future.wait([
