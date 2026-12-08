@@ -1,6 +1,6 @@
 from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
-import json,base64,shutil
+import json,base64,shutil,time
 from docx import Document
 from playwright.sync_api import sync_playwright
 from pypdf import PdfReader
@@ -20,7 +20,13 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={'width':1200,'height':1500})
     page.emulate_media(media='print')
     page.goto((out/'batch_report.html').as_uri(),wait_until='load')
-    page.wait_for_function('window.reportReady === true',timeout=20000)
+    deadline=time.monotonic()+20
+    while time.monotonic()<deadline:
+        if page.evaluate("() => window.reportReady === true"):
+            break
+        page.wait_for_timeout(100)
+    else:
+        raise AssertionError("Batch report did not become ready within 20000 ms")
     assert page.locator('table.body').count()==2
     assert page.locator('.beneficiary-name').count()==1
     assert page.locator('table.body').nth(0).evaluate("(e)=>e.closest('.page')!==document.querySelectorAll('table.body')[1].closest('.page')")
