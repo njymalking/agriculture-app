@@ -4,6 +4,7 @@ import json
 import shutil
 import struct
 import tempfile
+import time
 import zlib
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -13,6 +14,16 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = (ROOT/'source/assets/report_template.html').read_text(encoding='utf-8')
 OUT = ROOT/'report_qa'
 OUT.mkdir(exist_ok=True)
+
+def wait_for_report_ready(page, timeout_ms):
+    """Poll readiness without Playwright wait_for_function (blocked by CSP)."""
+    deadline = time.monotonic() + timeout_ms / 1000
+    while time.monotonic() < deadline:
+        if page.evaluate("() => window.reportReady === true"):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError(f"Report did not become ready within {timeout_ms} ms")
+
 
 def png(w,h):
     def chunk(tag,data):
@@ -31,7 +42,7 @@ def case(page, folder, count, mode):
     people=['مزارع اختبار '+str(i+1) for i in range(23)] if mode=='mixed' and count==3 else []
     html.write_text(TEMPLATE.replace('__BENEFICIARY_NAMES__',json.dumps(people,ensure_ascii=False)).replace('__REPORT_JSON__',json.dumps(payload,ensure_ascii=False)),encoding='utf-8')
     page.goto(html.as_uri(),wait_until='load')
-    page.wait_for_function('window.reportReady === true', timeout=20000)
+    wait_for_report_ready(page, 20000)
     result = page.evaluate("""() => {
       const rows=[...document.querySelectorAll('.photo-row')];
       return {pages:document.querySelectorAll('.page').length,
@@ -84,7 +95,7 @@ def batch_case(page, folder):
         encoding='utf-8',
     )
     page.goto(html.as_uri(), wait_until='load')
-    page.wait_for_function('window.reportReady === true', timeout=30000)
+    wait_for_report_ready(page, 30000)
     pages = page.locator('.page').count()
     assert page.locator('table.body').count() == 3
     assert page.locator('.beneficiary-name').count() == 12
