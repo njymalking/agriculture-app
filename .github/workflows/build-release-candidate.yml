@@ -733,6 +733,9 @@ jobs:
               rewriteMaven(handler)
           }
           gradle.settingsEvaluated { settings ->
+              if (settings.pluginManagement.repositories.isEmpty()) {
+                  settings.pluginManagement.repositories.gradlePluginPortal()
+              }
               prependGcs(settings.pluginManagement.repositories)
               rewriteMaven(settings.dependencyResolutionManagement.repositories)
           }
