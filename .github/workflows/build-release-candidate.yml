@@ -709,11 +709,35 @@ jobs:
           flutter --version
           flutter config --no-analytics
           flutter precache --android
-          mkdir -p ~/.gradle
+          mkdir -p ~/.gradle/init.d
           printf '%s\n' \
             'org.gradle.workers.max=2' \
             'systemProp.org.gradle.internal.http.connectionTimeout=60000' \
             'systemProp.org.gradle.internal.http.socketTimeout=60000' > ~/.gradle/gradle.properties
+          cat << 'GRADLE' > ~/.gradle/init.d/maven-mirror.gradle
+          def gcsUrl = "https://maven-central.storage-download.googleapis.com/maven2"
+          def prependGcs = { handler ->
+              def gcs = handler.maven { url gcsUrl }
+              handler.remove(gcs)
+              handler.add(0, gcs)
+              handler.each { repo ->
+                  if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+                      def u = repo.url.toString()
+                      if (u.contains("repo.maven.apache.org/maven2") || u.contains("repo1.maven.org/maven2")) {
+                          repo.setUrl(gcsUrl)
+                      }
+                  }
+              }
+          }
+          gradle.settingsEvaluated { settings ->
+              prependGcs(settings.pluginManagement.repositories)
+              prependGcs(settings.dependencyResolutionManagement.repositories)
+          }
+          gradle.beforeProject { project ->
+              prependGcs(project.buildscript.repositories)
+              prependGcs(project.repositories)
+          }
+          GRADLE
 
       - name: Test and build original contract
         working-directory: source
