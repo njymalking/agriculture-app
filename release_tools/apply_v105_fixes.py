@@ -349,8 +349,20 @@ darkTheme:ThemeData(
     return s
 
 
+def fix_backup_restore_bytes(s):
+    old = """  static Future<Uint8List?> open(String password)=>channel.invokeMethod<Uint8List>('open',{'password':password});"""
+    new = """  static Future<Uint8List?> open(String password) async {
+    final bytes = await channel.invokeMethod<Uint8List>('open', {'password': password});
+    // StandardMessageCodec may return an unmodifiable typed-data view.
+    // Restore wipes this buffer after decoding, so always return owned mutable bytes.
+    return bytes == null ? null : Uint8List.fromList(bytes);
+  }"""
+    return rep(s, old, new, "mutable decrypted backup bytes")
+
+
 if __name__ == "__main__":
     edit("assets/report_template.html", fix_report_template_rtl)
     edit("native/android/MainActivity.kt", fix_main_activity_print_ux)
     edit("lib/main.dart", fix_main_dart)
-    print("v1.0.5 RTL, print UX, dark olive theme, and error boundary fixes applied cleanly.")
+    edit("lib/backup_repository.dart", fix_backup_restore_bytes)
+    print("v1.0.5 RTL, print UX, dark olive theme, error boundary, and mutable backup restore bytes fixes applied cleanly.")
