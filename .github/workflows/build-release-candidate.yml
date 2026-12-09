@@ -709,6 +709,11 @@ jobs:
           flutter --version
           flutter config --no-analytics
           flutter precache --android
+          mkdir -p ~/.gradle
+          printf '%s\n' \
+            'org.gradle.workers.max=2' \
+            'systemProp.org.gradle.internal.http.connectionTimeout=60000' \
+            'systemProp.org.gradle.internal.http.socketTimeout=60000' > ~/.gradle/gradle.properties
 
       - name: Test and build original contract
         working-directory: source
@@ -726,7 +731,16 @@ jobs:
           path.write_text(source.replace(wrong, correct), encoding="utf-8")
           print("FIXED: backup test now uses the supported lessThanOrEqualTo matcher.")
           PY
-          python3 tools/build_candidate.py
+          for attempt in 1 2 3; do
+            if python3 tools/build_candidate.py; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Transient Gradle/network error; retrying build_candidate ($attempt/3) in 25s..."
+            sleep 25
+          done
 
       - name: Validate generated Excel workbooks independently
         run: |
@@ -761,7 +775,16 @@ jobs:
           printf '%s\n' '-keep class net.sqlcipher.** { *; }' '-keep class net.zetetic.database.sqlcipher.** { *; }' >> android/app/proguard-rules.pro
           mkdir -p build_evidence
           (cd android && ./gradlew --version) | tee build_evidence/release-gradle-version.log
-          LINT_PRINT_STACKTRACE=true flutter build apk --release --build-name 1.0.5 --build-number 14 2>&1 | tee build_evidence/release-build.log
+          for attempt in 1 2 3; do
+            if LINT_PRINT_STACKTRACE=true flutter build apk --release --build-name 1.0.5 --build-number 14 2>&1 | tee build_evidence/release-build.log; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Transient Gradle/network error; retrying release build ($attempt/3) in 25s..."
+            sleep 25
+          done
           mkdir -p candidate
           cp build/app/outputs/flutter-apk/app-release.apk candidate/Agricultural_v1.0.5_LICENSED_B14.apk
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
