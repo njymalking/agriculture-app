@@ -16,6 +16,8 @@ assert 'نشاط ثان' in doc.tables[-1].rows[2].cells[4].text
 assert any('مزارع اختبار' in p.text for p in doc.paragraphs)
 assert doc.element.xpath('.//w:br[@w:type="page"]')
 assert 'word/styles.xml' in parts
+backup_repository = Path('source/lib/backup_repository.dart').read_text(encoding='utf-8')
+assert 'return bytes == null ? null : Uint8List.fromList(bytes);' in backup_repository
 native = Path('source/native/android/MainActivity.kt').read_text(encoding='utf-8')
 assert 'val allowed=required+"word/styles.xml"' in native
 assert 'it in allowed || it.matches' in native
