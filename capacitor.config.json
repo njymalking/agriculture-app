@@ -1,0 +1,13 @@
+{
+  "appId": "org.example.agriculture_field",
+  "appName": "النظام الزراعي",
+  "webDir": "dist",
+  "backgroundColor": "#0E120E",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0E120E",
+    "allowMixedContent": false
+  }
+}
