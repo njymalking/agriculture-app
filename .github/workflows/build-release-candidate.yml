@@ -716,11 +716,8 @@ jobs:
             'systemProp.org.gradle.internal.http.socketTimeout=60000' > ~/.gradle/gradle.properties
           cat << 'GRADLE' > ~/.gradle/init.d/maven-mirror.gradle
           def gcsUrl = "https://maven-central.storage-download.googleapis.com/maven2"
-          def prependGcs = { handler ->
-              def gcs = handler.maven { url gcsUrl }
-              handler.remove(gcs)
-              handler.add(0, gcs)
-              handler.each { repo ->
+          def rewriteMaven = { handler ->
+              handler.all { repo ->
                   if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
                       def u = repo.url.toString()
                       if (u.contains("repo.maven.apache.org/maven2") || u.contains("repo1.maven.org/maven2")) {
@@ -729,13 +726,19 @@ jobs:
                   }
               }
           }
+          def prependGcs = { handler ->
+              def gcs = handler.maven { url gcsUrl }
+              handler.remove(gcs)
+              handler.add(0, gcs)
+              rewriteMaven(handler)
+          }
           gradle.settingsEvaluated { settings ->
               prependGcs(settings.pluginManagement.repositories)
-              prependGcs(settings.dependencyResolutionManagement.repositories)
+              rewriteMaven(settings.dependencyResolutionManagement.repositories)
           }
           gradle.beforeProject { project ->
               prependGcs(project.buildscript.repositories)
-              prependGcs(project.repositories)
+              rewriteMaven(project.repositories)
           }
           GRADLE
 
