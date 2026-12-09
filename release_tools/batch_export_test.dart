@@ -26,9 +26,13 @@ void main(){
     expect(doc,contains('نشاط أول'));expect(doc,contains('نشاط ثان'));
     expect(doc,contains('مزارع اختبار'));expect(doc,contains('w:type="page"'));
     expect(parts.keys,contains('word/media/image1.png'));
+    expect(parts.keys,contains('word/styles.xml'));
+    expect(doc,contains('<w:bidi/>'));
+    expect(doc,contains('<w:lang w:val="ar-SA" w:bidi="ar-SA"/>'));
     final html=await batchReportHtml(data);
     expect(html,contains('نشاط أول'));expect(html,contains('نشاط ثان'));
     expect(html,isNot(contains('__REPORT_JSON__')));
+    expect(html,contains('dir="rtl"'));
     final out=Directory('build_evidence/document_qa')..createSync(recursive:true);
     File(out.path+'/docx_parts.json').writeAsStringSync(jsonEncode(parts.map((k,v)=>MapEntry(k,base64Encode(v)))));
     File(out.path+'/batch_report.html').writeAsStringSync(html);

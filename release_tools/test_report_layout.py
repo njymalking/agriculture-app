@@ -49,6 +49,8 @@ def case(page, folder, count, mode):
         rows:rows.map(r=>({n:r.children.length,mid: r.getBoundingClientRect().x+r.getBoundingClientRect().width/2, boxes:[...r.children].map(c=>({x:c.getBoundingClientRect().x,w:c.getBoundingClientRect().width})), imgs:[...r.querySelectorAll('img')].map(i=>({w:i.getBoundingClientRect().width,h:i.getBoundingClientRect().height,nw:i.naturalWidth,nh:i.naturalHeight}))})),
         footer: [...document.querySelectorAll('.footer')].map(f=>f.textContent)};
     }""")
+    assert page.locator('html').get_attribute('dir')=='rtl'
+    assert page.locator('td.rtl-text').count()>=7
     assert page.locator('.beneficiary-name').count()==len(people)
     if people: assert page.locator('.beneficiary-name').last.inner_text().endswith(people[-1])
     assert sum(r['n'] for r in result['rows']) == count, result

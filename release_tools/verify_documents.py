@@ -15,6 +15,8 @@ assert 'نشاط أول' in doc.tables[1].rows[2].cells[4].text
 assert 'نشاط ثان' in doc.tables[-1].rows[2].cells[4].text
 assert any('مزارع اختبار' in p.text for p in doc.paragraphs)
 assert doc.element.xpath('.//w:br[@w:type="page"]')
+assert 'word/styles.xml' in parts
+assert doc.element.xpath('.//w:sectPr/w:bidi')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1200,'height':1500})
@@ -28,6 +30,8 @@ with sync_playwright() as p:
     else:
         raise AssertionError("Batch report did not become ready within 20000 ms")
     assert page.locator('table.body').count()==2
+    assert page.locator('html').get_attribute('dir')=='rtl'
+    assert page.locator('td.rtl-text').count()>=14
     assert page.locator('.beneficiary-name').count()==1
     assert page.locator('table.body').nth(0).evaluate("(e)=>e.closest('.page')!==document.querySelectorAll('table.body')[1].closest('.page')")
     count=page.locator('.page').count()

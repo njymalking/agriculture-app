@@ -1,8 +1,8 @@
-name: Agriculture v1.0.4 licensed reporting
+name: Agriculture v1.0.5 production release
 
 "on":
   push:
-    branches: ["production/v1.0.4"]
+    branches: ["production/v1.0.5"]
     paths:
       - ".github/workflows/build-release-candidate.yml"
       - "release_tools/**"
@@ -635,6 +635,9 @@ jobs:
       - name: Apply v1.0.4 multi-report, backup/restore, and database fixes
         run: python3 release_tools/apply_v104_fixes.py
 
+      - name: Apply v1.0.5 RTL, print UX, dark theme, and error boundary fixes
+        run: python3 release_tools/apply_v105_fixes.py
+
       - name: Verify schema contract, SQLite backup, and local-timezone statistics
         run: |
           python3 source/tools/verify_contract.py
@@ -673,13 +676,13 @@ jobs:
 
       - name: Package candidate source
         run: |
-          python3 -c "import shutil; shutil.make_archive('Agricultural_v1.0.4_PREPRODUCTION_source', 'zip', root_dir='source')"
+          python3 -c "import shutil; shutil.make_archive('Agricultural_v1.0.5_PRODUCTION_source', 'zip', root_dir='source')"
 
       - name: Upload candidate source
         uses: actions/upload-artifact@v6
         with:
           name: agriculture-v1-production-qa-source
-          path: Agricultural_v1.0.4_PREPRODUCTION_source.zip
+          path: Agricultural_v1.0.5_PRODUCTION_source.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -758,20 +761,20 @@ jobs:
           printf '%s\n' '-keep class net.sqlcipher.** { *; }' '-keep class net.zetetic.database.sqlcipher.** { *; }' >> android/app/proguard-rules.pro
           mkdir -p build_evidence
           (cd android && ./gradlew --version) | tee build_evidence/release-gradle-version.log
-          LINT_PRINT_STACKTRACE=true flutter build apk --release --build-name 1.0.4 --build-number 13 2>&1 | tee build_evidence/release-build.log
+          LINT_PRINT_STACKTRACE=true flutter build apk --release --build-name 1.0.5 --build-number 14 2>&1 | tee build_evidence/release-build.log
           mkdir -p candidate
-          cp build/app/outputs/flutter-apk/app-release.apk candidate/Agricultural_v1.0.4_LICENSED_B13_TEST_ONLY.apk
+          cp build/app/outputs/flutter-apk/app-release.apk candidate/Agricultural_v1.0.5_LICENSED_B14.apk
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           signer="$(find "$sdk/build-tools" -name apksigner -type f | sort -V | tail -1)"
           aapt="$(dirname "$signer")/aapt"
-          "$signer" verify --verbose --print-certs candidate/Agricultural_v1.0.4_LICENSED_B13_TEST_ONLY.apk > candidate/SIGNATURE.txt
-          "$aapt" dump badging candidate/Agricultural_v1.0.4_LICENSED_B13_TEST_ONLY.apk > candidate/METADATA.txt
-          grep -F "package: name='org.example.agriculture_field' versionCode='13' versionName='1.0.4'" candidate/METADATA.txt
+          "$signer" verify --verbose --print-certs candidate/Agricultural_v1.0.5_LICENSED_B14.apk > candidate/SIGNATURE.txt
+          "$aapt" dump badging candidate/Agricultural_v1.0.5_LICENSED_B14.apk > candidate/METADATA.txt
+          grep -F "package: name='org.example.agriculture_field' versionCode='14' versionName='1.0.5'" candidate/METADATA.txt
           python3 - <<'PY'
           import os, hashlib, base64, zipfile
           from pathlib import Path
           expected = os.environ["AGRI_LICENSE_PUBLIC_KEY"].strip()
-          apk = Path("candidate/Agricultural_v1.0.4_LICENSED_B13_TEST_ONLY.apk")
+          apk = Path("candidate/Agricultural_v1.0.5_LICENSED_B14.apk")
           with zipfile.ZipFile(apk) as z:
               actual = z.read("assets/flutter_assets/assets/license_public_key.txt").decode("utf-8").strip()
           if not expected or actual != expected:
@@ -849,7 +852,7 @@ jobs:
       - name: Upload optimized candidate APK
         uses: actions/upload-artifact@v6
         with:
-          name: agriculture-v1.0.4-licensed-b13-universal-test-only
+          name: agriculture-v1.0.5-licensed-b14-universal
           path: source/candidate/
           if-no-files-found: error
           retention-days: 14
