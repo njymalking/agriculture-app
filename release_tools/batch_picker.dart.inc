@@ -13,28 +13,8 @@
         final chosen=<int>{};
         var query='';
         var period='all';
-        bool matchesPeriod(Map<String,Object?> row){
-          if(period=='all')return true;
-          final parsed=DateTime.tryParse(clean(row['activity_date']));
-          if(parsed==null)return false;
-          final date=DateTime(parsed.year,parsed.month,parsed.day);
-          final now=DateTime.now();
-          if(period=='week'){
-            final start=DateTime(now.year,now.month,now.day).subtract(Duration(days:now.weekday-1));
-            final end=start.add(const Duration(days:7));
-            return !date.isBefore(start)&&date.isBefore(end);
-          }
-          if(period=='month'){
-            final start=DateTime(now.year,now.month,1);
-            final end=DateTime(now.year,now.month+1,1);
-            return !date.isBefore(start)&&date.isBefore(end);
-          }
-          final start=DateTime(now.year,1,1);
-          final end=DateTime(now.year+1,1,1);
-          return !date.isBefore(start)&&date.isBefore(end);
-        }
         final answer=await showDialog<List<int>>(context:context,builder:(d)=>StatefulBuilder(builder:(d,refresh){
-          final visible=available.where((r)=>matchesPeriod(r)&&(query.isEmpty||clean(r['description']).contains(query)||r['id'].toString()==query||clean(r['activity_date']).contains(query)||clean(r['governorate']).contains(query)||clean(r['district']).contains(query)||clean(r['indicator']).contains(query))).toList();
+          final visible=available.where((r)=>reportDateMatchesPeriod(r['activity_date'],period,DateTime.now())&&(query.isEmpty||clean(r['description']).contains(query)||r['id'].toString()==query||clean(r['activity_date']).contains(query)||clean(r['governorate']).contains(query)||clean(r['district']).contains(query)||clean(r['indicator']).contains(query))).toList();
           final maxH=(MediaQuery.of(d).size.height*0.62).clamp(260.0,500.0).toDouble();
           return AlertDialog(
             title:Text('اختيار التقارير ('+chosen.length.toString()+'/'+maxBatchReports.toString()+')'),
@@ -47,7 +27,7 @@
                 ChoiceChip(label:const Text('هذا الشهر'),selected:period=='month',onSelected:(_)=>refresh(()=>period='month')),
                 ChoiceChip(label:const Text('هذه السنة'),selected:period=='year',onSelected:(_)=>refresh(()=>period='year')),
               ]),
-              Padding(padding:const EdgeInsets.only(top:4,bottom:2),child:Text('المعروض \${visible.length} تقريرًا • المحدد \${chosen.length}',style:Theme.of(d).textTheme.bodySmall)),
+              Padding(padding:const EdgeInsets.only(top:4,bottom:2),child:Text('المعروض ${visible.length} تقريرًا • المحدد ${chosen.length}',style:Theme.of(d).textTheme.bodySmall)),
               Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
                 TextButton(onPressed:visible.isEmpty?null:()=>refresh((){for(final r in visible){if(chosen.length>=maxBatchReports)break;chosen.add(r['id'] as int);}}),child:const Text('تحديد الظاهر')),
                 TextButton(onPressed:chosen.isEmpty?null:()=>refresh(()=>chosen.clear()),child:const Text('مسح التحديد')),
@@ -74,7 +54,7 @@
       else{stage='BATCH-DOCX';final saved=await saveReportsDocx(data);if(mounted)message(context,saved?'تم حفظ ملف Word':'تم إلغاء الحفظ');}
     }catch(e,stack){
       debugPrint('RPT-EXPORT-ERROR[$stage]: $e\n$stack');
-      if(mounted)message(context,'تعذر التصدير ($stage): \${reportLoadCode(e)}');
+      if(mounted)message(context,'تعذر التصدير ($stage): ${reportLoadCode(e)}');
     }finally{if(mounted)setState(()=>busy=false);}
   }
 
