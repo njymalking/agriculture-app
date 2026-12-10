@@ -15,6 +15,7 @@ shutil.copy2(tools/'batch_export_test.dart',root/'test/batch_export_test.dart')
 def template(s):
     s=rep(s,"const p=JSON.parse(document.getElementById('payload').textContent),v=p.values||{}, images=p.images||[], extras=[];","const payload=JSON.parse(document.getElementById('payload').textContent);\nasync function renderReport(p,people,reportNumber){\nconst v=p.values||{}, images=p.images||[], textExtras=[], captionExtras=[];")
     s=rep(s,"if(b)extras.push({label:labels[k],text:b});","if(b)textExtras.push({label:labels[k],text:b});")
+    s=rep(s,"function first(k,n){const raw=str(v[k]);const [a,b]=split(raw,n,n>200?6:n>70?3:2);if(b)textExtras.push({label:labels[k],text:b});return a+(b?' … (يتبع)':'')}","function first(k,n){const raw=str(v[k]);const inlineLimit=Math.max(n,600);const maxLines=Math.max(20,n>200?6:n>70?3:2);const [a,b]=split(raw,inlineLimit,maxLines);if(b)textExtras.push({label:labels[k],text:b});return a+(b?' … (يتبع)':'')}")
     s=rep(s,".title{font-weight:bold;text-align:center}",".title{font-weight:bold;text-align:center}.report-title{background:#96ce57;border:1px solid #111;padding:1.2mm;text-align:center;font-size:14px;font-weight:bold;line-height:1.25;direction:rtl;unicode-bidi:plaintext}")
     s=rep(s,"const main=page(true);table(main);","const main=page(true);main.append(el('div','report-title','التقرير الفني '+String(reportNumber)));table(main);")
     s=rep(s,"function placePhotos(){","function placePhotos(startAfterText=false){")
