@@ -66,7 +66,15 @@ def case(page, folder, count, mode):
     }""")
     assert page.locator('html').get_attribute('dir')=='rtl'
     title_count=page.locator('.report-title').count()
-    assert title_count==1, {'title_count':title_count,'report_error':page.evaluate("() => window.reportError"),'page_text':page.locator('#pages').inner_text()[:700]}
+    assert title_count==1, page.evaluate("""() => {
+      const p=JSON.parse(document.getElementById('payload').textContent);
+      return {title_count:document.querySelectorAll('.report-title').length,
+        report_error:window.reportError, ready:window.reportReady,
+        payload_keys:Object.keys(p), payload_reports:Array.isArray(p.reports)?p.reports.length:null,
+        root_children:document.getElementById('pages').children.length,
+        root_html:document.getElementById('pages').innerHTML.slice(0,900),
+        render_report_type:typeof window.renderReport};
+    }""")
     single_title=page.locator('.report-title').inner_text().strip()
     assert single_title=='التقرير الفني 1', {'actual_title':single_title,'report_error':page.evaluate("() => window.reportError"),'body':page.locator('body').inner_text()[:500]}
     assert page.locator('td.rtl-text').count()>=7
