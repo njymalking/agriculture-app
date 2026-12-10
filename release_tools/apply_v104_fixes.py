@@ -154,6 +154,40 @@ window.addEventListener('load',async()=>{
 '''
     result = s[:start] + replacement
 
+    # Keep automatic numbering inside the table renderer itself. This is the
+    # final writer of the template, after the batch-export patch and before QA.
+    signature = "async function renderReport(p,people,reportNumber){"
+    if signature not in result:
+        result = rep(result, "async function renderReport(p,people){", signature)
+
+    # Remove the earlier page-level insertion if the batch patch already added it.
+    result = result.replace(
+        "main.append(el('div','report-title','التقرير الفني '+String(reportNumber)));",
+        "",
+        1,
+    )
+
+    title_hook = "frame.append(el('div','report-title','التقرير الفني '+String(reportNumber)));"
+    if title_hook not in result:
+        result = rep(
+            result,
+            "function table(frame){",
+            "function table(frame){" + title_hook,
+        )
+
+    if ".report-title{" not in result:
+        result = rep(
+            result,
+            ".title{font-weight:bold;text-align:center}",
+            ".title{font-weight:bold;text-align:center}.report-title{background:#96ce57;border:1px solid #111;padding:1.2mm;text-align:center;font-size:14px;font-weight:bold;line-height:1.25;direction:rtl;unicode-bidi:plaintext}",
+        )
+
+    required = (signature, title_hook, "legacyPeople,index+1", ".report-title{")
+    missing = [item for item in required if item not in result]
+    if missing:
+        raise RuntimeError("Final PDF report numbering patch incomplete: " + repr(missing))
+    return result
+
     # Final template pass: keep the report title and its sequential number even
     # though this compatibility patch replaces the remainder of the HTML template.
     signature = "async function renderReport(p,people,reportNumber){"
