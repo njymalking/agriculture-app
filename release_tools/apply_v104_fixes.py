@@ -136,13 +136,15 @@ window.addEventListener('load',async()=>{
     if(document.fonts)await document.fonts.ready;
     const reports=Array.isArray(payload.reports)?payload.reports:[payload];
     const legacyPeople=__BENEFICIARY_NAMES__;
-    // Keep the visible heading sequential within the exported selection; never use database IDs.\n    for(let index=0;index<reports.length;index++){const p=reports[index];await renderReport(p,Array.isArray(p.beneficiary_names)?p.beneficiary_names:legacyPeople,index+1);}
+    // Keep the visible heading sequential within the exported selection; never use database IDs.
+    for(let index=0;index<reports.length;index++){const p=reports[index];await renderReport(p,Array.isArray(p.beneficiary_names)?p.beneficiary_names:legacyPeople,index+1);}
     footers();
     const imagesOk=[...document.images].every(x=>x.complete&&x.naturalWidth>0);
     const framesOk=[...root.querySelectorAll('.frame')].every(fits);
-    window.reportReady=imagesOk&&framesOk;
+    const pagesOk=root.children.length>0&&root.querySelectorAll('.frame').length>0;
+    window.reportReady=reports.length>0&&pagesOk&&imagesOk&&framesOk;
     if(!window.reportReady){
-      window.reportError=!imagesOk?'IMAGE_DECODE_FAILED':'LAYOUT_OVERFLOW';
+      window.reportError=!reports.length?'NO_REPORTS':!pagesOk?'NO_REPORTS_RENDERED':!imagesOk?'IMAGE_DECODE_FAILED':'LAYOUT_OVERFLOW';
     }
   }catch(err){
     window.reportReady=false;
