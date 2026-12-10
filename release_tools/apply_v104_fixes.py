@@ -158,7 +158,7 @@ window.addEventListener('load',async()=>{
     # final writer of the template, after the batch-export patch and before QA.
     signature = "async function renderReport(p,people,reportNumber){"
     if signature not in result:
-        result = rep(result, "async function renderReport(p,people){", signature)
+        result = rep(result, "async function renderReport(p,people){", signature, "ensure final report renderer accepts sequential number")
 
     # Remove the earlier page-level insertion if the batch patch already added it.
     result = result.replace(
