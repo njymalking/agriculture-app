@@ -8,6 +8,17 @@ import 'package:agriculture_field/report_docx.dart';
 import 'package:agriculture_field/beneficiaries.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('weekly, monthly and yearly report filters use calendar periods', () {
+    final now=DateTime(2026,12,10); // Thursday
+    expect(reportDateMatchesPeriod('2026-12-07','week',now),isTrue);
+    expect(reportDateMatchesPeriod('2026-12-13','week',now),isTrue);
+    expect(reportDateMatchesPeriod('2026-12-06','week',now),isFalse);
+    expect(reportDateMatchesPeriod('2026-12-01','month',now),isTrue);
+    expect(reportDateMatchesPeriod('2027-01-01','month',now),isFalse);
+    expect(reportDateMatchesPeriod('2026-01-01','year',now),isTrue);
+    expect(reportDateMatchesPeriod('2027-01-01','year',now),isFalse);
+    expect(reportDateMatchesPeriod('invalid','year',now),isFalse);
+  });
   test('two independent reports in one editable DOCX and PDF payload',()async{
     final recorder=ui.PictureRecorder();
     final canvas=ui.Canvas(recorder);
