@@ -33,6 +33,15 @@ void main(){
     expect(html,contains('نشاط أول'));expect(html,contains('نشاط ثان'));
     expect(html,isNot(contains('__REPORT_JSON__')));
     expect(html,contains('dir="rtl"'));
+    final many=List<ReportData>.generate(12,(i)=>ReportData({
+      'id':i+1,'description':'تقرير تجريبي رقم ${i+1}','status':'approved',
+      'activity_date':'2026-12-${(i+1).toString().padLeft(2,'0')}',
+    },const []));
+    final manyHtml=await batchReportHtml(many);
+    expect(manyHtml,contains('تقرير تجريبي رقم 12'));
+    final manyDocx=await reportDocxParts(many);
+    final manyDocument=utf8.decode(manyDocx['word/document.xml']!);
+    for(var i=1;i<=12;i++)expect(manyDocument,contains('تقرير تجريبي رقم $i'));
     final out=Directory('build_evidence/document_qa')..createSync(recursive:true);
     File(out.path+'/docx_parts.json').writeAsStringSync(jsonEncode(parts.map((k,v)=>MapEntry(k,base64Encode(v)))));
     File(out.path+'/batch_report.html').writeAsStringSync(html);
