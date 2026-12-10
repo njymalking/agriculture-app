@@ -80,6 +80,27 @@ jobs:
           mkdir source
           unzip -q "$archive" -d source
 
+      - name: Pin published Kotlin Gradle plugin
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('source/android/settings.gradle.kts')
+          s = p.read_text(encoding='utf-8')
+          old = "id('org.jetbrains.kotlin.android') version '2.4.20'"
+          new = "id('org.jetbrains.kotlin.android') version '2.4.21'"
+          if old in s:
+              s = s.replace(old, new, 1)
+          else:
+              old = 'id("org.jetbrains.kotlin.android") version "2.4.20"'
+              new = 'id("org.jetbrains.kotlin.android") version "2.4.21"'
+              if old not in s:
+                  raise SystemExit('KOTLIN_PLUGIN_VERSION_ANCHOR_NOT_FOUND')
+              s = s.replace(old, new, 1)
+          p.write_text(s, encoding='utf-8')
+          print('Kotlin Gradle plugin pinned to published stable 2.4.21')
+          PY
+
       - name: Upgrade backup and restore
         run: |
           python3 - <<'PY'
