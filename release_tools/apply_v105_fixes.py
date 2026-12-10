@@ -93,6 +93,36 @@ def fix_report_template_rtl(s):
         "for(const [k,n] of [['director_role',65],['coordinator_role',42],['association_role',42],['challenges',60],['outcomes',105]])cell(a,'td',first(k,n),1,1,'rtl-text');",
         "roles/challenges/outcomes rtl-text class",
     )
+    s = rep(
+        s,
+        ".frame{border:3px double #222;height:100%;padding:3mm 4mm;position:relative;display:flex;flex-direction:column;gap:2mm;direction:rtl}",
+        ".frame{border:3px double #222;height:100%;padding:2.5mm 3mm;position:relative;display:flex;flex-direction:column;gap:1.2mm;direction:rtl}",
+        "compact report frame spacing",
+    )
+    s = rep(
+        s,
+        "td,th{border:1px solid #111;padding:1mm;text-align:center;vertical-align:middle;white-space:pre-wrap;overflow-wrap:anywhere;direction:rtl;unicode-bidi:plaintext}",
+        "td,th{border:1px solid #111;padding:.6mm;text-align:center;vertical-align:middle;white-space:pre-wrap;overflow-wrap:anywhere;direction:rtl;unicode-bidi:plaintext}",
+        "compact report table cells",
+    )
+    s = rep(
+        s,
+        ".continuation{font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #aaa;padding:3mm;direction:rtl;unicode-bidi:plaintext;text-align:right}.beneficiary-name{direction:rtl;unicode-bidi:plaintext;text-align:right}",
+        ".continuation{font-size:14px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #aaa;padding:2mm;direction:rtl;unicode-bidi:plaintext;text-align:right}.beneficiary-name{direction:rtl;unicode-bidi:plaintext;text-align:right}",
+        "compact continuation typography",
+    )
+    s = rep(
+        s,
+        ".caption{font-size:11px;line-height:1.3;overflow-wrap:anywhere;white-space:pre-wrap;direction:rtl;unicode-bidi:plaintext;text-align:center}",
+        ".caption{font-size:10px;line-height:1.2;overflow-wrap:anywhere;white-space:pre-wrap;direction:rtl;unicode-bidi:plaintext;text-align:center}",
+        "compact image captions",
+    )
+    s = rep(
+        s,
+        ".footer{margin-top:auto;direction:rtl;unicode-bidi:plaintext;text-align:right;font-size:11px;padding-top:2mm}",
+        ".footer{margin-top:auto;direction:rtl;unicode-bidi:plaintext;text-align:right;font-size:10px;padding-top:1mm}",
+        "compact report footer",
+    )
     return s
 
 
