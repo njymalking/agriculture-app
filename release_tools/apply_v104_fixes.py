@@ -152,7 +152,31 @@ window.addEventListener('load',async()=>{
 });
 </script></body></html>
 '''
-    return s[:start] + replacement
+    result = s[:start] + replacement
+
+    # Final template pass: keep the report title and its sequential number even
+    # though this compatibility patch replaces the remainder of the HTML template.
+    signature = "async function renderReport(p,people,reportNumber){"
+    if signature not in result:
+        result = rep(
+            result,
+            "async function renderReport(p,people){",
+            signature,
+        )
+
+    numbered_title = "main.append(el('div','report-title','التقرير الفني '+String(reportNumber)))"
+    if numbered_title not in result:
+        result = rep(
+            result,
+            "const main=page(true);table(main);",
+            "const main=page(true);" + numbered_title + ";table(main);",
+        )
+
+    required = (signature, numbered_title, "legacyPeople,index+1")
+    missing = [item for item in required if item not in result]
+    if missing:
+        raise RuntimeError("Final PDF report numbering patch incomplete: " + repr(missing))
+    return result
 
 
 def fix_backup_crypto(s):
