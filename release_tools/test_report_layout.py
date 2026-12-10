@@ -19,6 +19,7 @@ BATCH_PATCH = (ROOT/'release_tools/apply_batch_exports.py').read_text(encoding='
 V104_PATCH = (ROOT/'release_tools/apply_v104_fixes.py').read_text(encoding='utf-8')
 assert "String(reportNumber)" in BATCH_PATCH
 assert "legacyPeople,index+1" in V104_PATCH
+assert "frame.append(el('div','report-title','التقرير الفني '+String(reportNumber)))" in V104_PATCH
 OUT = ROOT/'report_qa'
 OUT.mkdir(exist_ok=True)
 
@@ -64,7 +65,8 @@ def case(page, folder, count, mode):
         footer: [...document.querySelectorAll('.footer')].map(f=>f.textContent)};
     }""")
     assert page.locator('html').get_attribute('dir')=='rtl'
-    assert page.locator('.report-title').count()==1
+    title_count=page.locator('.report-title').count()
+    assert title_count==1, {'title_count':title_count,'report_error':page.evaluate("() => window.reportError"),'page_text':page.locator('#pages').inner_text()[:700]}
     single_title=page.locator('.report-title').inner_text().strip()
     assert single_title=='التقرير الفني 1', {'actual_title':single_title,'report_error':page.evaluate("() => window.reportError"),'body':page.locator('body').inner_text()[:500]}
     assert page.locator('td.rtl-text').count()>=7
