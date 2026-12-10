@@ -11,11 +11,11 @@ const _r='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const _pkg='http://schemas.openxmlformats.org/package/2006/relationships';
 String _p(Object? value,{bool bold=false,int size=22,String align='right'}){
   final parts=(value?.toString()??'').split('\n');
-  return '<w:p><w:pPr><w:bidi/><w:spacing w:after="40" w:before="40"/><w:jc w:val="'+align+'"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:rtl/><w:lang w:val="ar-SA" w:bidi="ar-SA"/><w:sz w:val="'+size.toString()+'"/><w:szCs w:val="'+size.toString()+'"/>'+(bold?'<w:b/><w:bCs/>':'')+'</w:rPr>'+parts.map((t)=>'<w:t xml:space="preserve">'+xmlText(t)+'</w:t>').join('<w:br/>')+'</w:r></w:p>';
+  return '<w:p><w:pPr><w:bidi/><w:spacing w:after="20" w:before="20" w:line="260" w:lineRule="auto"/><w:jc w:val="'+align+'"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:rtl/><w:lang w:val="ar-SA" w:bidi="ar-SA"/><w:sz w:val="'+size.toString()+'"/><w:szCs w:val="'+size.toString()+'"/>'+(bold?'<w:b/><w:bCs/>':'')+'</w:rPr>'+parts.map((t)=>'<w:t xml:space="preserve">'+xmlText(t)+'</w:t>').join('<w:br/>')+'</w:r></w:p>';
 }
 String _cell(String body,int width,{bool green=false,int span=1,String merge=''})=>'<w:tc><w:tcPr><w:tcW w:w="'+width.toString()+'" w:type="dxa"/>'+(span>1?'<w:gridSpan w:val="'+span.toString()+'"/>':'')+(merge.isNotEmpty?'<w:vMerge'+(merge=='restart'?' w:val="restart"':'')+'/>':'')+(green?'<w:shd w:fill="96CE57"/>':'')+'<w:vAlign w:val="center"/></w:tcPr>'+body+'</w:tc>';
 String _row(List<String> cells)=>'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+cells.join()+'</w:tr>';
-String _table(List<int> widths,List<String> rows,{bool borders=true})=>'<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="'+widths.reduce((a,b)=>a+b).toString()+'" w:type="dxa"/><w:jc w:val="center"/>'+(borders?'<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map((s)=>'<w:'+s+' w:val="single" w:sz="4" w:color="222222"/>').join()+'</w:tblBorders>':'')+'<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+widths.map((w)=>'<w:gridCol w:w="'+w.toString()+'"/>').join()+'</w:tblGrid>'+rows.join()+'</w:tbl>';
+String _table(List<int> widths,List<String> rows,{bool borders=true})=>'<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="'+widths.reduce((a,b)=>a+b).toString()+'" w:type="dxa"/><w:jc w:val="center"/>'+(borders?'<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map((s)=>'<w:'+s+' w:val="single" w:sz="4" w:color="222222"/>').join()+'</w:tblBorders>':'')+'<w:tblCellMar><w:top w:w="45" w:type="dxa"/><w:bottom w:w="45" w:type="dxa"/><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+widths.map((w)=>'<w:gridCol w:w="'+w.toString()+'"/>').join()+'</w:tblGrid>'+rows.join()+'</w:tbl>';
 
 Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
   if(reports.isEmpty||reports.length>500)throw const FormatException('الحد الأقصى 500 تقرير في ملف Word الواحد');
@@ -54,14 +54,13 @@ Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
   String headers(List<String> labels,List<int> ws)=>_row([for(var j=0;j<labels.length;j++)_cell(_p(labels[j],bold:true,align:'center',size:20),ws[j],green:true)]);
   for(var i=0;i<reports.length;i++){
     final r=reports[i],v=r.values;
-    if(i>0)body.write('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
     final head=<String>[];
     for(final k in ['right','center','left']){
       final b=v[k+'_logo'] as Uint8List?;
       head.add(_cell((b==null||b.isEmpty?'':await picture(b,'شعار '+k,3000,1200))+_p(k=='center'?'بسم الله الرحمن الرحيم':v[k+'_header'],bold:true,align:'center'),3333));
     }
     body.write(_table([3333,3333,3333],[_row(head)],borders:false));
-    body.write(_p('التقرير الفني — '+(r.id?.toString()??''),bold:true,size:26,align:'center'));
+    body.write(_p('التقرير الفني '+(i+1).toString(),bold:true,size:26,align:'center'));
     if(!r.approved)body.write(_p('مسودة — غير معتمدة',bold:true,align:'center'));
     final dates=[v['display_hijri_date'],v['activity_date']].where((x)=>x!=null&&x.toString().isNotEmpty).join('\n');
     final place=[v['isolation'],v['village']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' / ');
