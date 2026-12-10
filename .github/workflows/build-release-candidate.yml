@@ -784,9 +784,9 @@ jobs:
                   count = 1
                   break
           if count:
-                  path.write_text(updated, encoding='utf-8')
-                  print(f'KOTLIN_PLUGIN_PINNED: {path}')
-                  changed += 1
+              path.write_text(updated, encoding='utf-8')
+              print(f'KOTLIN_PLUGIN_PINNED: {path}')
+              changed += 1
           if changed == 0:
               print('KOTLIN_PLUGIN_PIN: no generated 2.4.20 Android settings file found yet')
           PY
