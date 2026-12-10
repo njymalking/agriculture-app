@@ -18,7 +18,7 @@ String _row(List<String> cells)=>'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+cells.j
 String _table(List<int> widths,List<String> rows,{bool borders=true})=>'<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="'+widths.reduce((a,b)=>a+b).toString()+'" w:type="dxa"/><w:jc w:val="center"/>'+(borders?'<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map((s)=>'<w:'+s+' w:val="single" w:sz="4" w:color="222222"/>').join()+'</w:tblBorders>':'')+'<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+widths.map((w)=>'<w:gridCol w:w="'+w.toString()+'"/>').join()+'</w:tblGrid>'+rows.join()+'</w:tbl>';
 
 Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
-  if(reports.isEmpty||reports.length>10)throw const FormatException('اختر من تقرير واحد إلى 10 تقارير');
+  if(reports.isEmpty||reports.length>500)throw const FormatException('الحد الأقصى 500 تقرير في ملف Word الواحد');
   final files=<String,Uint8List>{};
   void add(String path,String content)=>files[path]=Uint8List.fromList(utf8.encode(content));
   final relationships=<String>[];
