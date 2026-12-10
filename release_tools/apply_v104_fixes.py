@@ -21,8 +21,8 @@ def edit(path, transform):
 
 
 def fix_report_template(s):
-    start = s.index("function placePhotos(){")
-    replacement = r'''function placePhotos(){
+    start = s.index("function placePhotos(")
+    replacement = r'''function placePhotos(startAfterText=false){
   if(!rows.length){
     const title=el('div','evidence',evidenceTitle),empty=el('div','empty','لا توجد صور مرفقة');
     main.append(title,empty);
@@ -31,7 +31,7 @@ def fix_report_template(s):
     if(used>room){title.remove();empty.remove();const f=page();f.append(title,empty);}
     return;
   }
-  let f=main,g=gallery(f),i=0;
+  let f=startAfterText?page():main,g=gallery(f),i=0;
   while(i<rows.length){
     const room=contentRoom(f,g);
     const batch=[];
@@ -70,8 +70,8 @@ def fix_report_template(s):
     if(i<rows.length){f=page();g=gallery(f);}
   }
 }
-function appendExtras(){
-  for(const extra of extras){
+function appendExtras(items){
+  for(const extra of items){
     let rest=extra.text;
     while(rest){
       const f=page();
@@ -104,7 +104,9 @@ function appendExtras(){
     const headerImgs=Array.from(main.querySelectorAll('img'));
     const imgs=[...headerImgs,...rows.flatMap(row=>Array.from(row.querySelectorAll('img')))];
     await Promise.all(imgs.map(img=>img.decode().catch(()=>{})));
-    placePhotos();appendExtras();
+    appendExtras(textExtras);
+    placePhotos(textExtras.length>0);
+    appendExtras(captionExtras);
     if(Array.isArray(people)&&people.length){
       let i=0;
       while(i<people.length){
