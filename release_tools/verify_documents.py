@@ -14,7 +14,8 @@ assert len(doc.tables)>=5
 assert 'نشاط أول' in doc.tables[1].rows[2].cells[4].text
 assert 'نشاط ثان' in doc.tables[-1].rows[2].cells[4].text
 assert any('مزارع اختبار' in p.text for p in doc.paragraphs)
-assert doc.element.xpath('.//w:br[@w:type="page"]')
+# Multiple selected reports intentionally flow continuously in Word; the source test asserts no forced page breaks.
+assert not doc.element.xpath('.//w:br[@w:type="page"]')
 assert 'word/styles.xml' in parts
 backup_repository = Path('source/lib/backup_repository.dart').read_text(encoding='utf-8')
 assert 'return bytes == null ? null : Uint8List.fromList(bytes);' in backup_repository
@@ -45,4 +46,4 @@ with sync_playwright() as p:
     browser.close()
 (out/'docx_parts.json').unlink()
 (out/'batch_report.html').unlink()
-(out/'RESULT.txt').write_text('PASS: editable Word tables, images, page break, two-report PDF and beneficiary appendix.')
+(out/'RESULT.txt').write_text('PASS: editable Word tables, images, continuous multi-report flow without forced page breaks, two-report PDF and beneficiary appendix.')
