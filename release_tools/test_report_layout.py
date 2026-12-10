@@ -12,6 +12,13 @@ from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = (ROOT/'source/assets/report_template.html').read_text(encoding='utf-8')
+
+# Guard the two-stage template patch chain: the v1.0.4 layout patch must pass
+# the sequential number created by the batch-export patch into renderReport.
+BATCH_PATCH = (ROOT/'release_tools/apply_batch_exports.py').read_text(encoding='utf-8')
+V104_PATCH = (ROOT/'release_tools/apply_v104_fixes.py').read_text(encoding='utf-8')
+assert "String(reportNumber)" in BATCH_PATCH
+assert "legacyPeople,index+1" in V104_PATCH
 OUT = ROOT/'report_qa'
 OUT.mkdir(exist_ok=True)
 
