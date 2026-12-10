@@ -81,7 +81,6 @@ Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
       final cells=<String>[];
       for(final img in pair){cells.add(_cell(await picture(img.bytes,'صورة ميدانية',maxW,4200)+_p(img.caption,align:'center',size:18),maxW+200));}
       body.write(_table(List.filled(pair.length,maxW+200),[_row(cells)]));
-      body.write(_p(''));
     }
     final names=decodeBeneficiaries(v[beneficiaryColumn]);
     if(names.isNotEmpty){
