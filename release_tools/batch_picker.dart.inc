@@ -13,8 +13,9 @@
         final chosen=<int>{};
         var query='';
         var period='all';
+        final periodNow=DateTime.now();
         final answer=await showDialog<List<int>>(context:context,builder:(d)=>StatefulBuilder(builder:(d,refresh){
-          final visible=available.where((r)=>reportDateMatchesPeriod(r['activity_date'],period,DateTime.now())&&(query.isEmpty||clean(r['description']).contains(query)||r['id'].toString()==query||clean(r['activity_date']).contains(query)||clean(r['governorate']).contains(query)||clean(r['district']).contains(query)||clean(r['indicator']).contains(query))).toList();
+          final visible=available.where((r)=>reportDateMatchesPeriod(r['activity_date'],period,periodNow)&&(query.isEmpty||clean(r['description']).contains(query)||r['id'].toString()==query||clean(r['activity_date']).contains(query)||clean(r['governorate']).contains(query)||clean(r['district']).contains(query)||clean(r['indicator']).contains(query))).toList();
           final maxH=(MediaQuery.of(d).size.height*0.62).clamp(260.0,500.0).toDouble();
           return AlertDialog(
             title:Text('اختيار التقارير ('+chosen.length.toString()+'/'+maxBatchReports.toString()+')'),
@@ -22,10 +23,10 @@
               TextField(decoration:const InputDecoration(labelText:'بحث بالرقم أو النشاط أو التاريخ أو الموقع',prefixIcon:Icon(Icons.search)),onChanged:(v)=>refresh(()=>query=v.trim())),
               const SizedBox(height:6),
               Wrap(spacing:6,runSpacing:4,alignment:WrapAlignment.center,children:[
-                ChoiceChip(label:const Text('الكل'),selected:period=='all',onSelected:(_)=>refresh(()=>period='all')),
-                ChoiceChip(label:const Text('هذا الأسبوع'),selected:period=='week',onSelected:(_)=>refresh(()=>period='week')),
-                ChoiceChip(label:const Text('هذا الشهر'),selected:period=='month',onSelected:(_)=>refresh(()=>period='month')),
-                ChoiceChip(label:const Text('هذه السنة'),selected:period=='year',onSelected:(_)=>refresh(()=>period='year')),
+                ChoiceChip(label:const Text('الكل'),selected:period=='all',onSelected:(_)=>refresh((){period='all';chosen.clear();})),
+                ChoiceChip(label:const Text('هذا الأسبوع'),selected:period=='week',onSelected:(_)=>refresh((){period='week';chosen.clear();})),
+                ChoiceChip(label:const Text('هذا الشهر'),selected:period=='month',onSelected:(_)=>refresh((){period='month';chosen.clear();})),
+                ChoiceChip(label:const Text('هذه السنة'),selected:period=='year',onSelected:(_)=>refresh((){period='year';chosen.clear();})),
               ]),
               Padding(padding:const EdgeInsets.only(top:4,bottom:2),child:Text('المعروض ${visible.length} تقريرًا • المحدد ${chosen.length}',style:Theme.of(d).textTheme.bodySmall)),
               Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
