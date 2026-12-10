@@ -65,7 +65,8 @@ def case(page, folder, count, mode):
     }""")
     assert page.locator('html').get_attribute('dir')=='rtl'
     assert page.locator('.report-title').count()==1
-    assert page.locator('.report-title').inner_text()=='التقرير الفني 1'
+    single_title=page.locator('.report-title').inner_text().strip()
+    assert single_title=='التقرير الفني 1', {'actual_title':single_title,'report_error':page.evaluate("() => window.reportError"),'body':page.locator('body').inner_text()[:500]}
     assert page.locator('td.rtl-text').count()>=7
     assert page.locator('.beneficiary-name').count()==len(people)
     if people: assert page.locator('.beneficiary-name').last.inner_text().endswith(people[-1])
