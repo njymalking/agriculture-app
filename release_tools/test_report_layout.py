@@ -75,7 +75,10 @@ def case(page, folder, count, mode):
         root_html:document.getElementById('pages').innerHTML.slice(0,900),
         resolved_reports:Array.isArray(p.reports)?p.reports.length:1,
         render_report_type:typeof window.renderReport,
-        render_report_source:typeof window.renderReport==='function'?window.renderReport.toString().slice(0,1800):null,
+        render_has_main_call:typeof window.renderReport==='function'&&window.renderReport.toString().includes('const main=page(true)'),
+        render_has_table_call:typeof window.renderReport==='function'&&window.renderReport.toString().includes('table(main)'),
+        render_function_length:typeof window.renderReport==='function'?window.renderReport.toString().length:0,
+        render_report_source:typeof window.renderReport==='function'?window.renderReport.toString().slice(0,6500):null,
         listener_code:[...document.scripts].map(x=>x.textContent).join('\\n').slice(-1800)};
     }""")
     single_title=page.locator('.report-title').inner_text().strip()
