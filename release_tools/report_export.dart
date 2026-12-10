@@ -8,6 +8,30 @@ import 'report_repository.dart';
 import 'beneficiaries.dart';
 import 'report_docx.dart';
 const int maxBatchReports = 500;
+
+bool reportDateMatchesPeriod(Object? raw, String period, DateTime now) {
+  if (period == 'all') return true;
+  final parsed = DateTime.tryParse(raw?.toString() ?? '');
+  if (parsed == null) return false;
+  final date = DateTime(parsed.year, parsed.month, parsed.day);
+  final today = DateTime(now.year, now.month, now.day);
+  if (period == 'week') {
+    final start = today.subtract(Duration(days: now.weekday - 1));
+    final end = start.add(const Duration(days: 7));
+    return !date.isBefore(start) && date.isBefore(end);
+  }
+  if (period == 'month') {
+    final start = DateTime(now.year, now.month, 1);
+    final end = DateTime(now.year, now.month + 1, 1);
+    return !date.isBefore(start) && date.isBefore(end);
+  }
+  if (period == 'year') {
+    final start = DateTime(now.year, 1, 1);
+    final end = DateTime(now.year + 1, 1, 1);
+    return !date.isBefore(start) && date.isBefore(end);
+  }
+  return false;
+}
 String imageUri(Uint8List bytes){validateImage(bytes);return 'data:'+imageMime(bytes)!+';base64,'+base64Encode(bytes);}
 String safeJson(Object? data)=>jsonEncode(data).replaceAll('<',r'\u003c').replaceAll('>',r'\u003e').replaceAll('&',r'\u0026').replaceAll('\u2028',r'\u2028').replaceAll('\u2029',r'\u2029');
 Future<String> reportHtml(ReportData report)=>batchReportHtml([report]);
