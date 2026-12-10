@@ -772,13 +772,18 @@ jobs:
                   continue
               if 'org.jetbrains.kotlin.android' not in source:
                   continue
-              updated, count = re.subn(
-                  r'(id\\(["\\']org\\.jetbrains\\.kotlin\\.android["\\']\\)\\s+version\\s+["\\'])2\\.4\\.20(["\\'])',
-                  r'\\g<1>2.4.21\\2',
-                  source,
-                  count=1,
-              )
-              if count:
+              old_forms = [
+              ('id("org.jetbrains.kotlin.android") version "2.4.20"', 'id("org.jetbrains.kotlin.android") version "2.4.21"'),
+              ("id('org.jetbrains.kotlin.android') version '2.4.20'", "id('org.jetbrains.kotlin.android') version '2.4.21'"),
+          ]
+          count = 0
+          updated = source
+          for old, new in old_forms:
+              if old in updated:
+                  updated = updated.replace(old, new, 1)
+                  count = 1
+                  break
+          if count:
                   path.write_text(updated, encoding='utf-8')
                   print(f'KOTLIN_PLUGIN_PINNED: {path}')
                   changed += 1
