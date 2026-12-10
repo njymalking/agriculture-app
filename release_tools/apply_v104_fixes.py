@@ -173,6 +173,7 @@ window.addEventListener('load',async()=>{
             result,
             "function table(frame){",
             "function table(frame){" + title_hook,
+            "inject title into each report table",
         )
 
     if ".report-title{" not in result:
@@ -180,33 +181,10 @@ window.addEventListener('load',async()=>{
             result,
             ".title{font-weight:bold;text-align:center}",
             ".title{font-weight:bold;text-align:center}.report-title{background:#96ce57;border:1px solid #111;padding:1.2mm;text-align:center;font-size:14px;font-weight:bold;line-height:1.25;direction:rtl;unicode-bidi:plaintext}",
+            "ensure report title style",
         )
 
     required = (signature, title_hook, "legacyPeople,index+1", ".report-title{")
-    missing = [item for item in required if item not in result]
-    if missing:
-        raise RuntimeError("Final PDF report numbering patch incomplete: " + repr(missing))
-    return result
-
-    # Final template pass: keep the report title and its sequential number even
-    # though this compatibility patch replaces the remainder of the HTML template.
-    signature = "async function renderReport(p,people,reportNumber){"
-    if signature not in result:
-        result = rep(
-            result,
-            "async function renderReport(p,people){",
-            signature,
-        )
-
-    numbered_title = "main.append(el('div','report-title','التقرير الفني '+String(reportNumber)))"
-    if numbered_title not in result:
-        result = rep(
-            result,
-            "const main=page(true);table(main);",
-            "const main=page(true);" + numbered_title + ";table(main);",
-        )
-
-    required = (signature, numbered_title, "legacyPeople,index+1")
     missing = [item for item in required if item not in result]
     if missing:
         raise RuntimeError("Final PDF report numbering patch incomplete: " + repr(missing))
