@@ -42,6 +42,9 @@ Future<String> batchReportHtml(List<ReportData> reports) async {
   for(final report in reports){
     final values=<String,Object?>{for(final k in [...reportFields.keys,...headerKeys,'status','id'])k:report.values[k]};
     for(final k in logoKeys){final b=report.values[k] as Uint8List?;if(b!=null&&b.isNotEmpty)values[k]=imageUri(b);}
+    // Display order is independent from database IDs: every exported file starts at 1.
+    values['record_id']=values['id'];
+    values['id']=list.length+1;
     list.add({'values':values,'images':[for(final a in report.images){'src':imageUri(a.bytes),'caption':a.caption}],'beneficiary_names':decodeBeneficiaries(report.values[beneficiaryColumn]).values.toList()});
   }
   final html=template.replaceFirst('__BENEFICIARY_NAMES__','[]').replaceFirst('__REPORT_JSON__',safeJson({'reports':list}));
@@ -55,7 +58,7 @@ Future<void> previewReports(List<ReportData> reports) async {
   await for(final item in temp.list()){if(item is File && RegExp(r'^report_[0-9]+_[0-9]+\.html$').hasMatch(p.basename(item.path))){try{if(DateTime.now().difference((await item.stat()).modified).inDays>=1)await item.delete();}catch(_){}}}
   final file=File(p.join(temp.path,'report_'+(reports.length==1?(reports.first.id??0):0).toString()+'_'+DateTime.now().microsecondsSinceEpoch.toString()+'.html'));
   await file.writeAsString(await batchReportHtml(reports),flush:true);
-  try{await const MethodChannel('agriculture_field/report_print').invokeMethod<void>('preview',{'path':file.path,'title':reports.length==1?'تقرير فني '+(reports.first.id??0).toString():'مجموعة تقارير فنية'});}
+  try{await const MethodChannel('agriculture_field/report_print').invokeMethod<void>('preview',{'path':file.path,'title':reports.length==1?'التقرير الفني 1':'مجموعة تقارير فنية'});}
   catch(_){if(await file.exists())await file.delete();rethrow;}
 }
 Future<bool> saveReportsDocx(List<ReportData> reports)async{
