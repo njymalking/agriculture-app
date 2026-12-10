@@ -13,7 +13,13 @@ for name in ('report_docx.dart','report_export.dart'):
     shutil.copy2(tools/name,root/'lib'/name)
 shutil.copy2(tools/'batch_export_test.dart',root/'test/batch_export_test.dart')
 def template(s):
-    s=rep(s,"const p=JSON.parse(document.getElementById('payload').textContent),v=p.values||{}, images=p.images||[], extras=[];","const payload=JSON.parse(document.getElementById('payload').textContent);\nasync function renderReport(p,people){\nconst v=p.values||{}, images=p.images||[], extras=[];")
+    s=rep(s,"const p=JSON.parse(document.getElementById('payload').textContent),v=p.values||{}, images=p.images||[], extras=[];","const payload=JSON.parse(document.getElementById('payload').textContent);\nasync function renderReport(p,people){\nconst v=p.values||{}, images=p.images||[], textExtras=[], captionExtras=[];")
+    s=rep(s,"if(b)extras.push({label:labels[k],text:b});","if(b)textExtras.push({label:labels[k],text:b});")
+    s=rep(s,"function placePhotos(){","function placePhotos(startAfterText=false){")
+    s=rep(s,"  let f=main,g=gallery(f),i=0;","  let f=startAfterText?page():main,g=gallery(f),i=0;")
+    s=rep(s,"function appendExtras(){\n  for(const extra of extras){","function appendExtras(items){\n  for(const extra of items){")
+    s=rep(s,"if(rest)extras.push({label:'وصف الصورة '+(j+1),text:rest});","if(rest)captionExtras.push({label:'وصف الصورة '+(j+1),text:rest});")
+    s=rep(s,".photo-row{display:flex;justify-content:center;align-items:center;gap:2mm;break-inside:avoid;flex-shrink:0}",".photo-row{display:flex;justify-content:center;align-items:center;gap:2mm;break-inside:avoid;page-break-inside:avoid;flex-shrink:0}")
     a=s.index('function footers()')
     b=s.index('window.reportReady=false;',a)
     tail=s[b:]
@@ -21,6 +27,7 @@ def template(s):
     end=tail.index('    footers();',start)
     render=tail[start:end]
     render=rep(render,'    const people=__BENEFICIARY_NAMES__;\n','')
+    render=rep(render,'    placePhotos();appendExtras();','    appendExtras(textExtras);\\n    placePhotos(textExtras.length>0);\\n    appendExtras(captionExtras);')
     return s[:a]+render+'\n}\n'+s[a:b]+'''window.reportReady=false;
 window.addEventListener('load',async()=>{
   try{
