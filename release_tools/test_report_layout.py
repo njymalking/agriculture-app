@@ -20,6 +20,9 @@ V104_PATCH = (ROOT/'release_tools/apply_v104_fixes.py').read_text(encoding='utf-
 assert "String(reportNumber)" in BATCH_PATCH
 assert "legacyPeople,index+1" in V104_PATCH
 assert "frame.append(el('div','report-title','التقرير الفني '+String(reportNumber)))" in V104_PATCH
+assert "// Keep the visible heading sequential within the exported selection; never use database IDs.\n    for(let index=0;index<reports.length;index++)" in V104_PATCH
+assert "\\n    for(let index=0;index<reports.length;index++)" not in V104_PATCH
+assert "reports.length>0&&pagesOk&&imagesOk&&framesOk" in V104_PATCH
 OUT = ROOT/'report_qa'
 OUT.mkdir(exist_ok=True)
 
