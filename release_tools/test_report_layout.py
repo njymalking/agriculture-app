@@ -43,7 +43,7 @@ def png(w,h):
 
 def case(page, folder, count, mode):
     dims = [(800,450)]*count if mode=='wide' else [(80,140) if i%2 else (200,100) for i in range(count)]
-    vals = dict(status='approved',activity_date='2026-01-01',governorate='محافظة اختبار',district='مديرية اختبار',description='نشاط اصطناعي لاختبار الطباعة',indicator='اختبار',unit='هكتار',achieved=3)
+    vals = dict(id=1,status='approved',activity_date='2026-01-01',governorate='محافظة اختبار',district='مديرية اختبار',description='نشاط اصطناعي لاختبار الطباعة',indicator='اختبار',unit='هكتار',achieved=3)
     payload = dict(values=vals, images=[dict(src=png(w,h),caption=f'صورة اختبار {i+1}') for i,(w,h) in enumerate(dims)])
     html = folder/f'{mode}-{count}.html'
     people=['مزارع اختبار '+str(i+1) for i in range(23)] if mode=='mixed' and count==3 else []
@@ -57,6 +57,8 @@ def case(page, folder, count, mode):
         footer: [...document.querySelectorAll('.footer')].map(f=>f.textContent)};
     }""")
     assert page.locator('html').get_attribute('dir')=='rtl'
+    assert page.locator('.report-title').count()==1
+    assert page.locator('.report-title').inner_text()=='التقرير الفني 1'
     assert page.locator('td.rtl-text').count()>=7
     assert page.locator('.beneficiary-name').count()==len(people)
     if people: assert page.locator('.beneficiary-name').last.inner_text().endswith(people[-1])
@@ -107,6 +109,7 @@ def batch_case(page, folder):
     wait_for_report_ready(page, 30000)
     pages = page.locator('.page').count()
     assert page.locator('table.body').count() == 3
+    assert [x.inner_text() for x in page.locator('.report-title').all()] == ['التقرير الفني 1','التقرير الفني 2','التقرير الفني 3']
     assert page.locator('.beneficiary-name').count() == 12
     first_photo_page_index = page.evaluate("() => [...document.querySelectorAll('.page')].findIndex(p => p.querySelector('.photo'))")
     first_text_cont_page_index = page.evaluate("() => [...document.querySelectorAll('.page')].findIndex(p => [...p.querySelectorAll('.cont-title')].some(x => x.textContent.includes('وصف النشاط — تتمة')))")
@@ -131,6 +134,7 @@ def large_batch_case(page, folder):
     page.goto(html.as_uri(),wait_until='load')
     wait_for_report_ready(page,30000)
     assert page.locator('table.body').count()==12
+    assert [x.inner_text() for x in page.locator('.report-title').all()] == [f'التقرير الفني {i}' for i in range(1,13)]
     out=OUT/'report-batch-12.pdf'
     page.pdf(path=str(out),prefer_css_page_size=True,print_background=True)
     pdf_pages=len(PdfReader(str(out)).pages)
