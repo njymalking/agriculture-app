@@ -15,6 +15,8 @@ shutil.copy2(tools/'batch_export_test.dart',root/'test/batch_export_test.dart')
 def template(s):
     s=rep(s,"const p=JSON.parse(document.getElementById('payload').textContent),v=p.values||{}, images=p.images||[], extras=[];","const payload=JSON.parse(document.getElementById('payload').textContent);\nasync function renderReport(p,people){\nconst v=p.values||{}, images=p.images||[], textExtras=[], captionExtras=[];")
     s=rep(s,"if(b)extras.push({label:labels[k],text:b});","if(b)textExtras.push({label:labels[k],text:b});")
+    s=rep(s,".title{font-weight:bold;text-align:center}",".title{font-weight:bold;text-align:center}.report-title{background:#96ce57;border:1px solid #111;padding:1.2mm;text-align:center;font-size:14px;font-weight:bold;line-height:1.25;direction:rtl;unicode-bidi:plaintext}")
+    s=rep(s,"const main=page(true);table(main);","const main=page(true);main.append(el('div','report-title','التقرير الفني '+str(v.id||1)));table(main);")
     s=rep(s,"function placePhotos(){","function placePhotos(startAfterText=false){")
     s=rep(s,"  let f=main,g=gallery(f),i=0;","  let f=startAfterText?page():main,g=gallery(f),i=0;")
     s=rep(s,"function appendExtras(){\n  for(const extra of extras){","function appendExtras(items){\n  for(const extra of items){")
