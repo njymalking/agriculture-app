@@ -27,7 +27,7 @@ def template(s):
     end=tail.index('    footers();',start)
     render=tail[start:end]
     render=rep(render,'    const people=__BENEFICIARY_NAMES__;\n','')
-    render=rep(render,'    placePhotos();appendExtras();','    appendExtras(textExtras);\\n    placePhotos(textExtras.length>0);\\n    appendExtras(captionExtras);')
+    render=rep(render,'    placePhotos();appendExtras();','    appendExtras(textExtras);'+chr(10)+'    placePhotos(textExtras.length>0);'+chr(10)+'    appendExtras(captionExtras);')
     return s[:a]+render+'\n}\n'+s[a:b]+'''window.reportReady=false;
 window.addEventListener('load',async()=>{
   try{
