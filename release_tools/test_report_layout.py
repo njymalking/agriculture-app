@@ -73,7 +73,10 @@ def case(page, folder, count, mode):
         payload_keys:Object.keys(p), payload_reports:Array.isArray(p.reports)?p.reports.length:null,
         root_children:document.getElementById('pages').children.length,
         root_html:document.getElementById('pages').innerHTML.slice(0,900),
-        render_report_type:typeof window.renderReport};
+        resolved_reports:Array.isArray(p.reports)?p.reports.length:1,
+        render_report_type:typeof window.renderReport,
+        render_report_source:typeof window.renderReport==='function'?window.renderReport.toString().slice(0,1800):null,
+        listener_code:[...document.scripts].map(x=>x.textContent).join('\\n').slice(-1800)};
     }""")
     single_title=page.locator('.report-title').inner_text().strip()
     assert single_title=='التقرير الفني 1', {'actual_title':single_title,'report_error':page.evaluate("() => window.reportError"),'body':page.locator('body').inner_text()[:500]}
