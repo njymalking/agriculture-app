@@ -136,7 +136,7 @@ window.addEventListener('load',async()=>{
     if(document.fonts)await document.fonts.ready;
     const reports=Array.isArray(payload.reports)?payload.reports:[payload];
     const legacyPeople=__BENEFICIARY_NAMES__;
-    for(let index=0;index<reports.length;index++){const p=reports[index];await renderReport(p,Array.isArray(p.beneficiary_names)?p.beneficiary_names:legacyPeople,index+1);}
+    // Keep the visible heading sequential within the exported selection; never use database IDs.\n    for(let index=0;index<reports.length;index++){const p=reports[index];await renderReport(p,Array.isArray(p.beneficiary_names)?p.beneficiary_names:legacyPeople,index+1);}
     footers();
     const imagesOk=[...document.images].every(x=>x.complete&&x.naturalWidth>0);
     const framesOk=[...root.querySelectorAll('.frame')].every(fits);
