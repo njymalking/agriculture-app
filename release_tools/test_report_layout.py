@@ -23,6 +23,9 @@ assert "frame.append(el('div','report-title','التقرير الفني '+String
 assert "// Keep the visible heading sequential within the exported selection; never use database IDs.\n    for(let index=0;index<reports.length;index++)" in V104_PATCH
 assert "\\n    for(let index=0;index<reports.length;index++)" not in V104_PATCH
 assert "reports.length>0&&pagesOk&&imagesOk&&framesOk" in V104_PATCH
+assert "const inlineLimit=Math.max(n,600)" in BATCH_PATCH
+assert "let activeFrame=null;" in V104_PATCH
+assert "Pack small continuations from different fields onto the same A4 page" in V104_PATCH
 OUT = ROOT/'report_qa'
 OUT.mkdir(exist_ok=True)
 
@@ -104,6 +107,53 @@ def case(page, folder, count, mode):
         assert len(PdfReader(str(name)).pages)==result['pages'],result
     return dict(count=count,mode=mode,pages=result['pages'])
 
+def reference_single_page_case(page, folder):
+    # Regression fixture mirrors the attached one-report PDF/DOCX: the three
+    # narrative cells exceed the old 42/60/105 character cutoffs but fit on A4.
+    values = dict(
+        id=781, status='approved', activity_date='2026-12-11',
+        governorate='تعز', district='التعزية', isolation='الاصرار',
+        village='العراكم',
+        description='تيتيتيتتيويتيتيويتتيتيتيتيتيتتييت يتيتيتتي يتيتيتتي',
+        indicator='تااا', unit='اااا', achieved='65.0',
+        executor='الللاااالللللاتتتتاا',
+        director_role='االللاااللل',
+        coordinator_role='الللاااالللا',
+        association_role='االلاتااا يتيتيتتي يتيتيتتي يتيتيتتي يتيتيتتي يتيتيتتي',
+        challenges='االلاتااا يتيتيتتي يتيتيتتي يتيتيتتي يتيتيتتي االلاتااا يتيتيتتي يتيتيتتي يتيتيتتي يتيتيتتي',
+        outcomes='االلاتااا يتيتيتتي يتيتيتتي االلاتااا يتيتيتتي يتيتيتتي يتيتيتتي يتيتيتتي يتيتيتتي يتيتيتتي',
+    )
+    payload = dict(values=values, images=[
+        dict(src=png(800,450), caption=''),
+        dict(src=png(800,450), caption=''),
+    ], beneficiary_names=[])
+    html = folder/'attached-report-one-page.html'
+    html.write_text(
+        TEMPLATE.replace('__BENEFICIARY_NAMES__','[]').replace('__REPORT_JSON__',json.dumps(payload,ensure_ascii=False)),
+        encoding='utf-8',
+    )
+    page.goto(html.as_uri(),wait_until='load')
+    wait_for_report_ready(page,20000)
+    assert page.locator('html').get_attribute('dir')=='rtl'
+    assert page.locator('.report-title').inner_text().strip()=='التقرير الفني 1'
+    assert page.locator('.page').count()==1, {
+        'pages':page.locator('.page').count(),
+        'continuations':page.locator('.cont-title').all_inner_texts(),
+        'report_error':page.evaluate("() => window.reportError"),
+    }
+    assert page.locator('.table.body').count()==0 or page.locator('table.body').count()==1
+    assert page.locator('.photo').count()==2
+    assert page.locator('.cont-title').count()==0
+    assert page.locator('.continuation').count()==0
+    table_text=page.locator('table.body').inner_text()
+    for text in [values['association_role'],values['challenges'],values['outcomes']]:
+        assert text in table_text, {'missing_text':text,'table':table_text}
+    out=OUT/'attached-report-one-page.pdf'
+    page.pdf(path=str(out),prefer_css_page_size=True,print_background=True)
+    assert len(PdfReader(str(out)).pages)==1
+    return dict(count=1,mode='attached-one-page-regression',pages=1)
+
+
 def batch_case(page, folder):
     reports = []
     long_desc = ' '.join(['وصف تفصيلي للنشاط الميداني الزراعي وتدريب المزارعين وتوزيع البذور المحسنة'] * 45)
@@ -173,6 +223,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     page=browser.new_page(viewport={'width':1200,'height':1500})
     page.emulate_media(media='print')
     results=[case(page,Path(tmp),n,m) for m in ('wide','mixed') for n in (0,1,2,3,4,5,6,7,8,24)]
+    results.append(reference_single_page_case(page,Path(tmp)))
     results.append(batch_case(page,Path(tmp)))
     results.append(large_batch_case(page,Path(tmp)))
     browser.close()
