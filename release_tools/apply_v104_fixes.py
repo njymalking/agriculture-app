@@ -71,33 +71,38 @@ def fix_report_template(s):
   }
 }
 function appendExtras(items){
+  // Pack small continuations from different fields onto the same A4 page.
+  // Start a new page only when the current page has no remaining printable room.
+  let activeFrame=null;
   for(const extra of items){
-    let rest=extra.text;
+    let rest=String(extra.text||'');
     while(rest){
-      const f=page();
-      f.append(el('div','cont-title',extra.label+' — تتمة'));
+      if(!activeFrame)activeFrame=page();
+      const title=el('div','cont-title',extra.label+' — تتمة');
       const box=el('div','continuation');
-      f.append(box);
-      const room=contentRoom(f,box);
+      activeFrame.append(title,box);
+      const room=contentRoom(activeFrame,box);
       const chars=Array.from(rest);
-      let lo=1,hi=Math.min(chars.length,1200),best=1;
-      box.textContent=chars.slice(0,hi).join('');
-      if(box.getBoundingClientRect().height<=room){
-        best=hi;
-      } else {
-        while(lo<=hi){
-          const mid=(lo+hi)>>1;
-          box.textContent=chars.slice(0,mid).join('');
-          if(box.getBoundingClientRect().height<=room){best=mid;lo=mid+1;}else{hi=mid-1;}
-        }
+      let lo=1,hi=Math.min(chars.length,2400),best=0;
+      while(lo<=hi){
+        const mid=(lo+hi)>>1;
+        box.textContent=chars.slice(0,mid).join('');
+        if(box.getBoundingClientRect().height<=room){best=mid;lo=mid+1;}else{hi=mid-1;}
       }
-      // Prefer breaking on whitespace when splitting mid-word.
+      if(best===0){
+        title.remove();
+        box.remove();
+        activeFrame=null;
+        throw Error('Continuation content cannot fit on an A4 page');
+      }
+      // Prefer breaking on whitespace instead of splitting a word.
       if(best<chars.length&&best>40){
         const cut=chars.slice(0,best).lastIndexOf(' ');
         if(cut>best*0.7)best=cut+1;
       }
       box.textContent=chars.slice(0,best).join('').trimEnd();
       rest=chars.slice(best).join('').trimStart();
+      if(rest)activeFrame=null;
     }
   }
 }
