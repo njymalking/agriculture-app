@@ -6,6 +6,11 @@ name: Agriculture v1.0.5 production release
     paths:
       - ".github/workflows/build-release-candidate.yml"
       - "release_tools/**"
+  pull_request:
+    branches: ["production/v1.0.5"]
+    paths:
+      - ".github/workflows/build-release-candidate.yml"
+      - "release_tools/**"
   workflow_dispatch:
 
 permissions:
