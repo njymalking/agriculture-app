@@ -15,6 +15,13 @@ TEMPLATE = (ROOT/'source/assets/report_template.html').read_text(encoding='utf-8
 OUT = ROOT/'report_qa'
 OUT.mkdir(exist_ok=True)
 
+# The production patch must retain the existing green/black visual identity while
+# tightening only whitespace and keeping Arabic text direction intact.
+assert 'gap:1.2mm;direction:rtl' in TEMPLATE
+assert 'padding:.6mm;text-align:center' in TEMPLATE
+assert 'line-height:1.35' in TEMPLATE
+assert 'dir=\"rtl\"' in TEMPLATE or 'direction:rtl' in TEMPLATE
+
 def wait_for_report_ready(page, timeout_ms):
     """Poll readiness without Playwright wait_for_function (blocked by CSP)."""
     deadline = time.monotonic() + timeout_ms / 1000
