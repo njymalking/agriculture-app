@@ -706,6 +706,33 @@ jobs:
           flutter --version
           flutter config --no-analytics
           flutter precache --android
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("source/tools/prepare_android.py")
+          source = path.read_text(encoding="utf-8")
+          marker = "    activity = android / 'app/src/main/kotlin' / APP_ID.replace('.', '/') / 'MainActivity.kt'"
+          injected = """    # Resolve Maven Central plugin markers before Gradle evaluates the plugins block.
+              settings = android / 'settings.gradle.kts'
+              if settings.is_file():
+                  settings_text = settings.read_text(encoding='utf-8')
+                  mirror = '        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+                  if mirror not in settings_text:
+                      plugin_start = settings_text.find('pluginManagement {')
+                      repo_start = settings_text.find('repositories {', plugin_start)
+                      if plugin_start < 0 or repo_start < 0:
+                          raise ValueError('Missing pluginManagement repositories in generated Android settings')
+                      insert_at = repo_start + len('repositories {')
+                      settings_text = settings_text[:insert_at] + '\\n' + mirror + settings_text[insert_at:]
+                      settings.write_text(settings_text, encoding='utf-8')
+          """
+          if "maven-central.storage-download.googleapis.com/maven2" not in source:
+              if source.count(marker) != 1:
+                  raise SystemExit("Could not uniquely locate Android runner configuration")
+              source = source.replace(marker, injected + marker, 1)
+              path.write_text(source, encoding="utf-8")
+          print("ANDROID_PLUGIN_MIRROR_READY: Maven Central mirror is added before settings plugin resolution.")
+          PY
 
       - name: Test and build original contract
         working-directory: source
@@ -766,7 +793,7 @@ jobs:
           aapt="$(dirname "$signer")/aapt"
           "$signer" verify --verbose --print-certs candidate/Agricultural_v1.0.4_LICENSED_B14_TEST_ONLY.apk > candidate/SIGNATURE.txt
           "$aapt" dump badging candidate/Agricultural_v1.0.4_LICENSED_B14_TEST_ONLY.apk > candidate/METADATA.txt
-          grep -F "package: name='org.example.agriculture_field' versionCode='13' versionName='1.0.4'" candidate/METADATA.txt
+          grep -F "package: name='org.example.agriculture_field' versionCode='14' versionName='1.0.4'" candidate/METADATA.txt
           python3 - <<'PY'
           import os, hashlib, base64, zipfile
           from pathlib import Path
