@@ -723,7 +723,7 @@ jobs:
                       if plugin_start < 0 or repo_start < 0:
                           raise ValueError('Missing pluginManagement repositories in generated Android settings')
                       insert_at = repo_start + len('repositories {')
-                      settings_text = settings_text[:insert_at] + '\n' + mirror + settings_text[insert_at:]
+                      settings_text = settings_text[:insert_at] + chr(10) + mirror + settings_text[insert_at:]
                       settings.write_text(settings_text, encoding='utf-8')
           """
           if "maven-central.storage-download.googleapis.com/maven2" not in source:
