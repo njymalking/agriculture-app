@@ -14,7 +14,7 @@ assert len(doc.tables)>=5
 assert 'نشاط أول' in doc.tables[1].rows[2].cells[4].text
 assert 'نشاط ثان' in doc.tables[-1].rows[2].cells[4].text
 assert any('مزارع اختبار' in p.text for p in doc.paragraphs)
-assert doc.element.xpath('.//w:br[@w:type="page"]')
+assert len(doc.element.xpath('.//w:pPr/w:pageBreakBefore')) == 1
 assert 'word/styles.xml' in parts
 backup_repository = Path('source/lib/backup_repository.dart').read_text(encoding='utf-8')
 assert 'return bytes == null ? null : Uint8List.fromList(bytes);' in backup_repository
