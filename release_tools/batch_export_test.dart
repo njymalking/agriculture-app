@@ -18,13 +18,18 @@ void main(){
     final png=bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes);
     image.dispose();picture.dispose();
     final data=[
-      ReportData({'id':1,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01',beneficiaryColumn:encodeBeneficiaries({1:'مزارع اختبار'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),
-      ReportData({'id':2,'description':'نشاط ثان','status':'approved','activity_date':'2026-12-02'},[]),
+      ReportData({'id':1,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01','right_header':'ترويسة أولى','left_header':'مكتب أول','right_logo':png,'left_logo':png,beneficiaryColumn:encodeBeneficiaries({1:'مزارع اختبار'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),
+      ReportData({'id':2,'description':'نشاط ثان','status':'approved','activity_date':'2026-12-02','right_header':'ترويسة ثانية','left_header':'مكتب ثان','right_logo':png,'left_logo':png},[]),
     ];
     final parts=await reportDocxParts(data);
     final doc=utf8.decode(parts['word/document.xml']!);
     expect(doc,contains('نشاط أول'));expect(doc,contains('نشاط ثان'));
-    expect(doc,contains('مزارع اختبار'));expect(doc,contains('w:type="page"'));
+    expect(doc,contains('مزارع اختبار'));expect(doc,contains('w:type w:val="nextPage"'));
+    expect(doc,contains('w:headerReference'));
+    expect(parts.keys,contains('word/header1.xml'));expect(parts.keys,contains('word/header2.xml'));
+    expect(parts.keys,contains('word/_rels/header1.xml.rels'));expect(parts.keys,contains('word/_rels/header2.xml.rels'));
+    expect(utf8.decode(parts['word/header1.xml']!),contains('التقرير الفني — 1'));
+    expect(utf8.decode(parts['word/header2.xml']!),contains('التقرير الفني — 2'));
     expect(parts.keys,contains('word/media/image1.png'));
     final html=await batchReportHtml(data);
     expect(html,contains('نشاط أول'));expect(html,contains('نشاط ثان'));
