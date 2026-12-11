@@ -54,7 +54,7 @@ Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
   String headers(List<String> labels,List<int> ws)=>_row([for(var j=0;j<labels.length;j++)_cell(_p(labels[j],bold:true,align:'center',size:20),ws[j],green:true)]);
   for(var i=0;i<reports.length;i++){
     final r=reports[i],v=r.values;
-    if(i>0)body.write('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
+    if(i>0)body.write('<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:t></w:t></w:r></w:p>');
     final head=<String>[];
     for(final k in ['right','center','left']){
       final b=v[k+'_logo'] as Uint8List?;
