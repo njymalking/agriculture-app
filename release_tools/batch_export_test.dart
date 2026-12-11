@@ -29,15 +29,21 @@ void main(){
     final png=bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes);
     image.dispose();picture.dispose();
     final data=[
-      ReportData({'id':1,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01',beneficiaryColumn:encodeBeneficiaries({1:'مزارع اختبار'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),
-      ReportData({'id':2,'description':'نشاط ثان','status':'approved','activity_date':'2026-12-02'},[]),
+      ReportData({'id':1,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01','right_logo':png,'left_logo':png,beneficiaryColumn:encodeBeneficiaries({1:'مزارع اختبار'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),
+      ReportData({'id':2,'description':'نشاط ثان','status':'approved','activity_date':'2026-12-02','right_logo':png,'left_logo':png},[]),
     ];
     final parts=await reportDocxParts(data);
     final doc=utf8.decode(parts['word/document.xml']!);
     expect(doc,contains('نشاط أول'));expect(doc,contains('نشاط ثان'));
-    expect(doc,contains('مزارع اختبار'));expect(doc,contains('w:type="page"'));
+    expect(doc,contains('مزارع اختبار'));expect(doc,contains('w:type w:val="nextPage"'));
     expect(parts.keys,contains('word/media/image1.png'));
     expect(parts.keys,contains('word/styles.xml'));
+    expect(parts.keys,contains('word/header1.xml'));
+    expect(parts.keys,contains('word/header2.xml'));
+    expect(parts.keys,contains('word/_rels/header1.xml.rels'));
+    expect(parts.keys,contains('word/_rels/header2.xml.rels'));
+    expect(utf8.decode(parts['word/header1.xml']!),contains('التقرير الفني — 1'));
+    expect(utf8.decode(parts['word/header2.xml']!),contains('التقرير الفني — 2'));
     expect(doc,contains('<w:bidi/>'));
     expect(doc,contains('<w:lang w:val="ar-SA" w:bidi="ar-SA"/>'));
     final html=await batchReportHtml(data);
@@ -53,6 +59,7 @@ void main(){
     final manyDocx=await reportDocxParts(many);
     final manyDocument=utf8.decode(manyDocx['word/document.xml']!);
     for(var i=1;i<=12;i++)expect(manyDocument,contains('تقرير تجريبي رقم $i'));
+    expect(manyDocx.keys.where((k)=>k.startsWith('word/header')&&k.endsWith('.xml')&&!k.contains('/_rels/')).length,12);
     final out=Directory('build_evidence/document_qa')..createSync(recursive:true);
     File(out.path+'/docx_parts.json').writeAsStringSync(jsonEncode(parts.map((k,v)=>MapEntry(k,base64Encode(v)))));
     File(out.path+'/batch_report.html').writeAsStringSync(html);
