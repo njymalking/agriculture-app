@@ -5,12 +5,12 @@
                 val parts=call.argument<Map<String,ByteArray>>("parts") ?: error("Missing document")
                 val required=setOf("[Content_Types].xml","_rels/.rels","word/document.xml","word/_rels/document.xml.rels")
                 val allowed=required+"word/styles.xml"
-                require(parts.keys.containsAll(required) && parts.keys.any { it.matches(Regex("word/header[0-9]+\.xml")) })
+                require(parts.keys.containsAll(required) && parts.keys.any { it.matches(Regex("word/header[0-9]+\\.xml")) })
                 require(parts.keys.all {
                     it in allowed ||
-                    it.matches(Regex("word/media/image[0-9]+\.(png|jpg)")) ||
-                    it.matches(Regex("word/header[0-9]+\.xml")) ||
-                    it.matches(Regex("word/_rels/header[0-9]+\.xml\.rels"))
+                    it.matches(Regex("word/media/image[0-9]+\\.(png|jpg)")) ||
+                    it.matches(Regex("word/header[0-9]+\\.xml")) ||
+                    it.matches(Regex("word/_rels/header[0-9]+\\.xml\\.rels"))
                 })
                 require(parts.size<=3000 && parts.values.sumOf{it.size.toLong()}<=20_000_000L)
                 val name=call.argument<String>("name") ?: error("Missing name")
