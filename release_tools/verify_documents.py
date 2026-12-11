@@ -9,6 +9,14 @@ parts=json.loads((out/'docx_parts.json').read_text())
 with ZipFile(out/'batch_sample.docx','w',ZIP_DEFLATED) as z:
     for name,value in parts.items():z.writestr(name,base64.b64decode(value))
 doc=Document(out/'batch_sample.docx')
+# Verify the actual OOXML package, not only the python-docx object model.
+with ZipFile(out/'batch_sample.docx') as package:
+    assert package.testzip() is None, "DOCX ZIP archive is corrupt"
+    required={'[Content_Types].xml','_rels/.rels','word/document.xml','word/_rels/document.xml.rels'}
+    assert required.issubset(set(package.namelist())), "DOCX package is incomplete"
+    document_xml=package.read('word/document.xml')
+    assert document_xml.count(b'<w:t') >= 10, "DOCX document.xml has no meaningful text runs"
+    assert 'نشاط أول'.encode() in document_xml and 'نشاط ثان'.encode() in document_xml
 assert len(doc.inline_shapes)==1
 assert len(doc.tables)>=5
 assert 'نشاط أول' in doc.tables[1].rows[2].cells[4].text
@@ -22,6 +30,12 @@ assert 'return bytes == null ? null : Uint8List.fromList(bytes);' in backup_repo
 native = Path('source/native/android/MainActivity.kt').read_text(encoding='utf-8')
 assert 'val allowed=required+"word/styles.xml"' in native
 assert 'it in allowed || it.matches' in native
+# Android must read back the saved file and reject an empty or altered DOCX.
+assert 'MessageDigest.isEqual' in native
+assert 'ZipInputStream' in native
+assert 'DOCX has no report text' in native
+assert 'Saved DOCX contains no report text' in native
+assert 'openInputStream(uri)' in native
 assert doc.element.xpath('.//w:sectPr/w:bidi')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
