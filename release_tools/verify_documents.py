@@ -17,7 +17,7 @@ assert any('مزارع اختبار' in p.text for p in doc.paragraphs)
 assert len(doc.sections)==2
 header_refs=doc.element.xpath('.//w:sectPr/w:headerReference')
 assert len(header_refs)==2
-assert len({ref.get('{http://schemas.openxmlformats.org/wordprocessingml/2006/relationships}id') for ref in header_refs})==2
+assert len({ref.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id') for ref in header_refs})==2
 assert len(doc.element.xpath('.//w:sectPr/w:type[@w:val="nextPage"]'))==1
 for index,section in enumerate(doc.sections,start=1):
     assert not section.header.is_linked_to_previous
