@@ -6,6 +6,11 @@ name: Agriculture v1.0.5 production release
     paths:
       - ".github/workflows/build-release-candidate.yml"
       - "release_tools/**"
+  pull_request:
+    branches: ["production/v1.0.5"]
+    paths:
+      - ".github/workflows/build-release-candidate.yml"
+      - "release_tools/**"
   workflow_dispatch:
 
 permissions:
@@ -745,6 +750,66 @@ jobs:
           }
           GRADLE
 
+      - name: Install Flutter wrapper to pin Kotlin before project builds
+        run: |
+          set -euo pipefail
+          REAL_FLUTTER="$(command -v flutter)"
+          mkdir -p "$RUNNER_TEMP/flutter-wrapper"
+          cat > "$RUNNER_TEMP/patch-kotlin-plugin.py" <<'PY'
+          from pathlib import Path
+          import re
+
+          roots = [Path.cwd(), Path('/tmp'), Path('/home/runner/work')]
+          candidates = set()
+          for root in roots:
+              if root.exists():
+                  candidates.update(root.glob('**/android/settings.gradle.kts'))
+          changed = 0
+          for path in candidates:
+              try:
+                  source = path.read_text(encoding='utf-8')
+              except (OSError, UnicodeError):
+                  continue
+              if 'org.jetbrains.kotlin.android' not in source:
+                  continue
+              old_forms = [
+              ('id("org.jetbrains.kotlin.android") version "2.4.20"', 'id("org.jetbrains.kotlin.android") version "2.4.21"'),
+              ("id('org.jetbrains.kotlin.android') version '2.4.20'", "id('org.jetbrains.kotlin.android') version '2.4.21'"),
+          ]
+          count = 0
+          updated = source
+          for old, new in old_forms:
+              if old in updated:
+                  updated = updated.replace(old, new, 1)
+                  count = 1
+                  break
+          if count:
+              path.write_text(updated, encoding='utf-8')
+              print(f'KOTLIN_PLUGIN_PINNED: {path}')
+              changed += 1
+          if changed == 0:
+              print('KOTLIN_PLUGIN_PIN: no generated 2.4.20 Android settings file found yet')
+          PY
+          cat > "$RUNNER_TEMP/flutter-wrapper/flutter" <<'SH'
+          #!/usr/bin/env bash
+          set +e
+          "$AGRI_REAL_FLUTTER" "$@"
+          result=$?
+          python3 "$AGRI_PATCH_KOTLIN_SCRIPT"
+          patch_result=$?
+          if [ "$patch_result" -ne 0 ]; then
+            exit "$patch_result"
+          fi
+          exit "$result"
+          SH
+          chmod +x "$RUNNER_TEMP/flutter-wrapper/flutter"
+          {
+            echo "AGRI_REAL_FLUTTER=$REAL_FLUTTER"
+            echo "AGRI_PATCH_KOTLIN_SCRIPT=$RUNNER_TEMP/patch-kotlin-plugin.py"
+          } >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/flutter-wrapper" >> "$GITHUB_PATH"
+          echo "Flutter wrapper installed; generated Android projects will be pinned to Kotlin 2.4.21 before the next Flutter command."
+      
       - name: Test and build original contract
         working-directory: source
         run: |

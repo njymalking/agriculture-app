@@ -71,33 +71,38 @@ def fix_report_template(s):
   }
 }
 function appendExtras(items){
+  // Pack small continuations from different fields onto the same A4 page.
+  // Start a new page only when the current page has no remaining printable room.
+  let activeFrame=null;
   for(const extra of items){
-    let rest=extra.text;
+    let rest=String(extra.text||'');
     while(rest){
-      const f=page();
-      f.append(el('div','cont-title',extra.label+' — تتمة'));
+      if(!activeFrame)activeFrame=page();
+      const title=el('div','cont-title',extra.label+' — تتمة');
       const box=el('div','continuation');
-      f.append(box);
-      const room=contentRoom(f,box);
+      activeFrame.append(title,box);
+      const room=contentRoom(activeFrame,box);
       const chars=Array.from(rest);
-      let lo=1,hi=Math.min(chars.length,1200),best=1;
-      box.textContent=chars.slice(0,hi).join('');
-      if(box.getBoundingClientRect().height<=room){
-        best=hi;
-      } else {
-        while(lo<=hi){
-          const mid=(lo+hi)>>1;
-          box.textContent=chars.slice(0,mid).join('');
-          if(box.getBoundingClientRect().height<=room){best=mid;lo=mid+1;}else{hi=mid-1;}
-        }
+      let lo=1,hi=Math.min(chars.length,2400),best=0;
+      while(lo<=hi){
+        const mid=(lo+hi)>>1;
+        box.textContent=chars.slice(0,mid).join('');
+        if(box.getBoundingClientRect().height<=room){best=mid;lo=mid+1;}else{hi=mid-1;}
       }
-      // Prefer breaking on whitespace when splitting mid-word.
+      if(best===0){
+        title.remove();
+        box.remove();
+        activeFrame=null;
+        throw Error('Continuation content cannot fit on an A4 page');
+      }
+      // Prefer breaking on whitespace instead of splitting a word.
       if(best<chars.length&&best>40){
         const cut=chars.slice(0,best).lastIndexOf(' ');
         if(cut>best*0.7)best=cut+1;
       }
       box.textContent=chars.slice(0,best).join('').trimEnd();
       rest=chars.slice(best).join('').trimStart();
+      if(rest)activeFrame=null;
     }
   }
 }
@@ -136,13 +141,15 @@ window.addEventListener('load',async()=>{
     if(document.fonts)await document.fonts.ready;
     const reports=Array.isArray(payload.reports)?payload.reports:[payload];
     const legacyPeople=__BENEFICIARY_NAMES__;
-    for(const p of reports)await renderReport(p,Array.isArray(p.beneficiary_names)?p.beneficiary_names:legacyPeople);
+    // Keep the visible heading sequential within the exported selection; never use database IDs.
+    for(let index=0;index<reports.length;index++){const p=reports[index];await renderReport(p,Array.isArray(p.beneficiary_names)?p.beneficiary_names:legacyPeople,index+1);}
     footers();
     const imagesOk=[...document.images].every(x=>x.complete&&x.naturalWidth>0);
     const framesOk=[...root.querySelectorAll('.frame')].every(fits);
-    window.reportReady=imagesOk&&framesOk;
+    const pagesOk=root.children.length>0&&root.querySelectorAll('.frame').length>0;
+    window.reportReady=reports.length>0&&pagesOk&&imagesOk&&framesOk;
     if(!window.reportReady){
-      window.reportError=!imagesOk?'IMAGE_DECODE_FAILED':'LAYOUT_OVERFLOW';
+      window.reportError=!reports.length?'NO_REPORTS':!pagesOk?'NO_REPORTS_RENDERED':!imagesOk?'IMAGE_DECODE_FAILED':'LAYOUT_OVERFLOW';
     }
   }catch(err){
     window.reportReady=false;
@@ -152,7 +159,43 @@ window.addEventListener('load',async()=>{
 });
 </script></body></html>
 '''
-    return s[:start] + replacement
+    result = s[:start] + replacement
+
+    # Keep automatic numbering inside the table renderer itself. This is the
+    # final writer of the template, after the batch-export patch and before QA.
+    signature = "async function renderReport(p,people,reportNumber){"
+    if signature not in result:
+        result = rep(result, "async function renderReport(p,people){", signature, "ensure final report renderer accepts sequential number")
+
+    # Remove the earlier page-level insertion if the batch patch already added it.
+    result = result.replace(
+        "main.append(el('div','report-title','التقرير الفني '+String(reportNumber)));",
+        "",
+        1,
+    )
+
+    title_hook = "frame.append(el('div','report-title','التقرير الفني '+String(reportNumber)));"
+    if title_hook not in result:
+        result = rep(
+            result,
+            "function table(frame){",
+            "function table(frame){" + title_hook,
+            "inject title into each report table",
+        )
+
+    if ".report-title{" not in result:
+        result = rep(
+            result,
+            ".title{font-weight:bold;text-align:center}",
+            ".title{font-weight:bold;text-align:center}.report-title{background:#96ce57;border:1px solid #111;padding:1.2mm;text-align:center;font-size:14px;font-weight:bold;line-height:1.25;direction:rtl;unicode-bidi:plaintext}",
+            "ensure report title style",
+        )
+
+    required = (signature, title_hook, "legacyPeople,index+1", ".report-title{")
+    missing = [item for item in required if item not in result]
+    if missing:
+        raise RuntimeError("Final PDF report numbering patch incomplete: " + repr(missing))
+    return result
 
 
 def fix_backup_crypto(s):
@@ -278,10 +321,58 @@ import javax.crypto.BadPaddingException""",
                 runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.success(true) }
             } catch(e:Exception){runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.error("WRITE_FAILED","Unable to write workbook",null) }}""",
         """            try {
-                val stream=openTruncatedOutputStream(uri)
-                ZipOutputStream(stream).use { zip -> if(word!=null){for ((name,bytes) in word){zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()}}else{for ((name,xml) in parts!!){zip.putNextEntry(ZipEntry(name));zip.write(xml.toByteArray(Charsets.UTF_8));zip.closeEntry()}} }
+                // Build the complete archive before opening the destination. This avoids
+                // provider-specific partial writes and makes the bytes independent of SAF.
+                val archive=java.io.ByteArrayOutputStream()
+                ZipOutputStream(archive).use { zip ->
+                    if(word!=null){
+                        val sourceXml=word["word/document.xml"] ?: throw IOException("DOCX document.xml missing")
+                        val sourceText=String(sourceXml,Charsets.UTF_8)
+                        require(sourceText.contains("<w:t") && Regex("<w:t(?:\\s[^>]*)?>.+?</w:t>").containsMatchIn(sourceText)) { "DOCX has no report text" }
+                        for ((name,bytes) in word) {
+                            require(bytes.isNotEmpty()) { "Empty DOCX part: $name" }
+                            zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()
+                        }
+                    } else {
+                        for ((name,xml) in parts!!) {
+                            require(xml.isNotBlank()) { "Empty export part: $name" }
+                            zip.putNextEntry(ZipEntry(name));zip.write(xml.toByteArray(Charsets.UTF_8));zip.closeEntry()
+                        }
+                    }
+                }
+                val expected=archive.toByteArray()
+                require(expected.isNotEmpty()) { "Empty document archive" }
+                openTruncatedOutputStream(uri).use { it.write(expected);it.flush() }
+                val persisted=contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IOException("Unable to read back saved document")
+                require(persisted.size==expected.size &&
+                    MessageDigest.isEqual(
+                        MessageDigest.getInstance("SHA-256").digest(expected),
+                        MessageDigest.getInstance("SHA-256").digest(persisted)
+                    )) { "Saved document differs from exported content" }
+                if(word!=null){
+                    val restored=HashMap<String,ByteArray>()
+                    java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(persisted)).use { input ->
+                        while(true){
+                            val entry=input.nextEntry ?: break
+                            if(!entry.isDirectory) restored[entry.name]=input.readBytes()
+                            input.closeEntry()
+                        }
+                    }
+                    val savedXml=restored["word/document.xml"] ?: throw IOException("Saved DOCX document.xml missing")
+                    val savedText=String(savedXml,Charsets.UTF_8)
+                    require(savedText.contains("<w:t") &&
+                        Regex("<w:t(?:\\s[^>]*)?>.+?</w:t>").containsMatchIn(savedText) &&
+                        savedXml.contentEquals(word["word/document.xml"])) { "Saved DOCX contains no report text" }
+                    require(restored.containsKey("[Content_Types].xml") &&
+                        restored.containsKey("_rels/.rels") &&
+                        restored.containsKey("word/_rels/document.xml.rels")) { "Saved DOCX package is incomplete" }
+                }
                 runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.success(true) }
-            } catch(e:Throwable){runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.error("WRITE_FAILED","Unable to write document",null) }}""",
+            } catch(e:Throwable){
+                android.util.Log.e("DocumentExport","Document export/readback verification failed",e)
+                runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.error("WRITE_VERIFY_FAILED","Saved document failed integrity verification",null) }
+            }""",
         "MainActivity export thread",
     )
     s = rep(
