@@ -10,17 +10,31 @@ with ZipFile(out/'batch_sample.docx','w',ZIP_DEFLATED) as z:
     for name,value in parts.items():z.writestr(name,base64.b64decode(value))
 doc=Document(out/'batch_sample.docx')
 assert len(doc.inline_shapes)==1
-assert len(doc.tables)>=5
-assert 'نشاط أول' in doc.tables[1].rows[2].cells[4].text
+assert len(doc.tables)>=3
+assert 'نشاط أول' in doc.tables[0].rows[2].cells[4].text
 assert 'نشاط ثان' in doc.tables[-1].rows[2].cells[4].text
 assert any('مزارع اختبار' in p.text for p in doc.paragraphs)
-assert len(doc.element.xpath('.//w:pPr/w:pageBreakBefore')) == 1
+assert len(doc.sections)==2
+header_refs=doc.element.xpath('.//w:sectPr/w:headerReference')
+assert len(header_refs)==2
+assert len({ref.get('{http://schemas.openxmlformats.org/wordprocessingml/2006/relationships}id') for ref in header_refs})==2
+assert len(doc.element.xpath('.//w:sectPr/w:type[@w:val="nextPage"]'))==1
+for index,section in enumerate(doc.sections,start=1):
+    assert not section.header.is_linked_to_previous
+    header_text=' '.join([p.text for p in section.header.paragraphs]+[cell.text for table in section.header.tables for row in table.rows for cell in row.cells])
+    assert f'التقرير الفني — {index}' in header_text
+    assert len(section.header._element.xpath('.//w:drawing'))==2
+assert 'word/header1.xml' in parts and 'word/header2.xml' in parts
+assert 'word/_rels/header1.xml.rels' in parts and 'word/_rels/header2.xml.rels' in parts
 assert 'word/styles.xml' in parts
 backup_repository = Path('source/lib/backup_repository.dart').read_text(encoding='utf-8')
 assert 'return bytes == null ? null : Uint8List.fromList(bytes);' in backup_repository
 native = Path('source/native/android/MainActivity.kt').read_text(encoding='utf-8')
 assert 'val allowed=required+"word/styles.xml"' in native
-assert 'it in allowed || it.matches' in native
+assert 'it in allowed ||' in native
+assert 'word/header[0-9]+' in native
+assert 'word/_rels/header[0-9]+' in native
+assert 'parts.size<=3000' in native
 assert doc.element.xpath('.//w:sectPr/w:bidi')
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
@@ -45,4 +59,4 @@ with sync_playwright() as p:
     browser.close()
 (out/'docx_parts.json').unlink()
 (out/'batch_report.html').unlink()
-(out/'RESULT.txt').write_text('PASS: editable Word tables, images, page break, two-report PDF and beneficiary appendix.')
+(out/'RESULT.txt').write_text('PASS: editable Word tables, report-specific repeating headers, independent DOCX sections, multi-report PDF and beneficiary appendix.')
