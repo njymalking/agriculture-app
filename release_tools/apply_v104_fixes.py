@@ -321,10 +321,58 @@ import javax.crypto.BadPaddingException""",
                 runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.success(true) }
             } catch(e:Exception){runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.error("WRITE_FAILED","Unable to write workbook",null) }}""",
         """            try {
-                val stream=openTruncatedOutputStream(uri)
-                ZipOutputStream(stream).use { zip -> if(word!=null){for ((name,bytes) in word){zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()}}else{for ((name,xml) in parts!!){zip.putNextEntry(ZipEntry(name));zip.write(xml.toByteArray(Charsets.UTF_8));zip.closeEntry()}} }
+                // Build the complete archive before opening the destination. This avoids
+                // provider-specific partial writes and makes the bytes independent of SAF.
+                val archive=java.io.ByteArrayOutputStream()
+                ZipOutputStream(archive).use { zip ->
+                    if(word!=null){
+                        val sourceXml=word["word/document.xml"] ?: throw IOException("DOCX document.xml missing")
+                        val sourceText=String(sourceXml,Charsets.UTF_8)
+                        require(sourceText.contains("<w:t") && Regex("<w:t(?:\\s[^>]*)?>.+?</w:t>").containsMatchIn(sourceText)) { "DOCX has no report text" }
+                        for ((name,bytes) in word) {
+                            require(bytes.isNotEmpty()) { "Empty DOCX part: $name" }
+                            zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()
+                        }
+                    } else {
+                        for ((name,xml) in parts!!) {
+                            require(xml.isNotBlank()) { "Empty export part: $name" }
+                            zip.putNextEntry(ZipEntry(name));zip.write(xml.toByteArray(Charsets.UTF_8));zip.closeEntry()
+                        }
+                    }
+                }
+                val expected=archive.toByteArray()
+                require(expected.isNotEmpty()) { "Empty document archive" }
+                openTruncatedOutputStream(uri).use { it.write(expected);it.flush() }
+                val persisted=contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw IOException("Unable to read back saved document")
+                require(persisted.size==expected.size &&
+                    MessageDigest.isEqual(
+                        MessageDigest.getInstance("SHA-256").digest(expected),
+                        MessageDigest.getInstance("SHA-256").digest(persisted)
+                    )) { "Saved document differs from exported content" }
+                if(word!=null){
+                    val restored=HashMap<String,ByteArray>()
+                    java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(persisted)).use { input ->
+                        while(true){
+                            val entry=input.nextEntry ?: break
+                            if(!entry.isDirectory) restored[entry.name]=input.readBytes()
+                            input.closeEntry()
+                        }
+                    }
+                    val savedXml=restored["word/document.xml"] ?: throw IOException("Saved DOCX document.xml missing")
+                    val savedText=String(savedXml,Charsets.UTF_8)
+                    require(savedText.contains("<w:t") &&
+                        Regex("<w:t(?:\\s[^>]*)?>.+?</w:t>").containsMatchIn(savedText) &&
+                        savedXml.contentEquals(word["word/document.xml"])) { "Saved DOCX contains no report text" }
+                    require(restored.containsKey("[Content_Types].xml") &&
+                        restored.containsKey("_rels/.rels") &&
+                        restored.containsKey("word/_rels/document.xml.rels")) { "Saved DOCX package is incomplete" }
+                }
                 runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.success(true) }
-            } catch(e:Throwable){runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.error("WRITE_FAILED","Unable to write document",null) }}""",
+            } catch(e:Throwable){
+                android.util.Log.e("DocumentExport","Document export/readback verification failed",e)
+                runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.error("WRITE_VERIFY_FAILED","Saved document failed integrity verification",null) }
+            }""",
         "MainActivity export thread",
     )
     s = rep(
