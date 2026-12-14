@@ -55,7 +55,16 @@
       else{stage='BATCH-DOCX';final saved=await saveReportsDocx(data);if(mounted)message(context,saved?'تم حفظ ملف Word':'تم إلغاء الحفظ');}
     }catch(e,stack){
       debugPrint('RPT-EXPORT-ERROR[$stage]: $e\n$stack');
-      if(mounted)message(context,'تعذر التصدير ($stage): ${reportLoadCode(e)}');
+      if(mounted){
+        final detail=e is PlatformException && e.code=='DOCX_WRITE_VERIFY_FAILED'
+          ? 'تعذر التحقق من ملف Word بعد حفظه؛ لم يُعلن التطبيق نجاح التصدير. اختر مجلدًا محليًا مثل التنزيلات وأعد المحاولة.'
+          : e is PlatformException && e.code=='WRITE_FAILED'
+            ? 'تعذرت كتابة الملف إلى مزود التخزين المحدد.'
+            : e is PlatformException && e.code=='DOCX_FAILED'
+              ? 'تعذر بدء إنشاء ملف Word.'
+              : reportLoadCode(e);
+        message(context,'تعذر التصدير ($stage): $detail');
+      }
     }finally{if(mounted)setState(()=>busy=false);}
   }
 
