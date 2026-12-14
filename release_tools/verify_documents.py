@@ -1,6 +1,6 @@
 from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
-import json,base64,shutil,time
+import json,base64,shutil,time,subprocess,tempfile
 from docx import Document
 from playwright.sync_api import sync_playwright
 from pypdf import PdfReader
@@ -24,15 +24,35 @@ for index,section in enumerate(doc.sections,start=1):
     assert len(section.header.tables)==1
     header_text=' '.join([p.text for p in section.header.paragraphs]+[cell.text for table in section.header.tables for row in table.rows for cell in row.cells])
     assert f'التقرير الفني — {index}' in header_text
+    assert f'رقم السجل: {47 if index == 1 else 12}' in header_text
     assert len(section.header._element.xpath('.//w:drawing'))==2
 assert 'word/header1.xml' in parts and 'word/header2.xml' in parts
 assert 'word/_rels/header1.xml.rels' in parts and 'word/_rels/header2.xml.rels' in parts
 assert 'word/styles.xml' in parts
 assert doc.element.xpath('.//w:sectPr/w:bidi')
+lo=shutil.which('libreoffice') or shutil.which('soffice')
+assert lo, 'LibreOffice is required to validate actual DOCX pagination'
+render_dir=out/'docx_render'
+render_dir.mkdir(parents=True,exist_ok=True)
+rendered_pdf=render_dir/'batch_sample.pdf'
+if rendered_pdf.exists():rendered_pdf.unlink()
+with tempfile.TemporaryDirectory(prefix='agri-docx-profile-') as profile:
+    subprocess.run([lo,f'-env:UserInstallation=file://{profile}','--headless','--convert-to','pdf','--outdir',str(render_dir),str(out/'batch_sample.docx')],check=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=120)
+rendered_pages=PdfReader(rendered_pdf).pages
+page_text=[''.join((c for c in (page.extract_text() or '') if not c.isspace())) for page in rendered_pages]
+second_start=next((i for i,value in enumerate(page_text) if 'نشاطثان' in value),-1)
+assert second_start>=2, f'First report did not paginate before the next report: {len(page_text)} pages, second report at {second_start}'
+assert all('رقمالسجل' in value and '47' in value for value in page_text[:second_start]), 'The first report header was not repeated on every page of its section'
+assert all('رقمالسجل' in value and '12' in value for value in page_text[second_start:]), 'The next report header leaked or was not repeated on its own section pages'
 native = Path('source/native/android/MainActivity.kt').read_text(encoding='utf-8')
 assert 'word/header[0-9]+' in native
 assert 'word/_rels/header[0-9]+' in native
 assert 'parts.size<=3000' in native
+assert 'val archive=ByteArrayOutputStream()' in native
+assert 'DOCX read-back differs from generated archive' in native
+assert 'java.util.zip.ZipInputStream' in native
+assert 'Saved DOCX contains no matching report text' in native
+assert 'openInputStream(uri)' in native
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1200,'height':1500})
