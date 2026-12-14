@@ -74,7 +74,7 @@ Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
       head.add(_cell((b==null||b.isEmpty?'':await picture(b,'شعار '+k,3000,1200,partRelationships:headerRels,partRelIds:headerRelIds))+_p(k=='center'?'بسم الله الرحمن الرحيم':v[k+'_header'],bold:true,align:'center'),3333));
     }
     final headerName='header'+(i+1).toString()+'.xml';
-    add('word/'+headerName,_decl+'<w:hdr xmlns:w="'+_w+'" xmlns:r="'+_r+'" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'+_table([3333,3333,3333],[_row(head)],borders:false)+_p('التقرير الفني — '+(r.id?.toString()??''),bold:true,size:26,align:'center')+'</w:hdr>');
+    add('word/'+headerName,_decl+'<w:hdr xmlns:w="'+_w+'" xmlns:r="'+_r+'" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'+_table([3333,3333,3333],[_row(head)],borders:false)+_p('التقرير الفني — '+(i+1).toString()+(r.id==null?'':' • رقم السجل: '+r.id.toString()),bold:true,size:26,align:'center')+'</w:hdr>');
     if(headerRels.isNotEmpty)add('word/_rels/'+headerName+'.rels',_decl+'<Relationships xmlns="'+_pkg+'">'+headerRels.join()+'</Relationships>');
     relationships.add('<Relationship Id="rIdHeader'+(i+1).toString()+'" Type="'+_r+'/header" Target="'+headerName+'"/>');
     headerOverrides.add('<Override PartName="/word/'+headerName+'" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>');
