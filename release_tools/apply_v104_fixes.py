@@ -282,17 +282,31 @@ import javax.crypto.BadPaddingException""",
                     val sourceXml=word["word/document.xml"] ?: throw IOException("DOCX document.xml missing")
                     val sourceText=String(sourceXml,Charsets.UTF_8)
                     require(Regex("<w:t[^>]*>[^<]+</w:t>").containsMatchIn(sourceText)) { "DOCX has no report text" }
-                    val archive=ByteArrayOutputStream()
-                    ZipOutputStream(archive).use { zip ->
+                    val expectedDigest=MessageDigest.getInstance("SHA-256")
+                    var expectedSize=0L
+                    val destination=openTruncatedOutputStream(uri)
+                    val digestOutput=object:OutputStream(){
+                        override fun write(value:Int){
+                            destination.write(value)
+                            expectedDigest.update(value.toByte())
+                            expectedSize++
+                        }
+                        override fun write(buffer:ByteArray,offset:Int,length:Int){
+                            destination.write(buffer,offset,length)
+                            expectedDigest.update(buffer,offset,length)
+                            expectedSize+=length
+                        }
+                        override fun flush(){destination.flush()}
+                        override fun close(){destination.close()}
+                    }
+                    ZipOutputStream(digestOutput).use { zip ->
                         for ((name,bytes) in word) {
                             require(bytes.isNotEmpty()) { "Empty DOCX part: $name" }
                             zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()
                         }
                     }
-                    val expected=archive.toByteArray()
-                    require(expected.isNotEmpty()) { "Empty DOCX archive" }
-                    openTruncatedOutputStream(uri).use { output -> output.write(expected);output.flush() }
-                    val expectedHash=MessageDigest.getInstance("SHA-256").digest(expected)
+                    require(expectedSize>0L) { "Empty DOCX archive" }
+                    val expectedHash=expectedDigest.digest()
                     val savedDigest=MessageDigest.getInstance("SHA-256")
                     var savedSize=0L
                     contentResolver.openInputStream(uri)?.use { input ->
@@ -302,11 +316,11 @@ import javax.crypto.BadPaddingException""",
                             if(count<0)break
                             if(count==0)continue
                             savedSize+=count
-                            if(savedSize>expected.size.toLong())throw IOException("DOCX read-back is larger than expected")
+                            if(savedSize>expectedSize)throw IOException("DOCX read-back is larger than expected")
                             savedDigest.update(buffer,0,count)
                         }
                     } ?: throw IOException("Unable to read back saved DOCX")
-                    require(savedSize==expected.size.toLong() && MessageDigest.isEqual(expectedHash,savedDigest.digest())) { "DOCX read-back differs from generated archive" }
+                    require(savedSize==expectedSize && MessageDigest.isEqual(expectedHash,savedDigest.digest())) { "DOCX read-back differs from generated archive" }
                     val requiredEntries=setOf("[Content_Types].xml","_rels/.rels","word/document.xml","word/_rels/document.xml.rels")
                     val savedEntries=mutableSetOf<String>()
                     var savedDocumentXml:ByteArray?=null
