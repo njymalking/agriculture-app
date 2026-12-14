@@ -937,7 +937,7 @@ jobs:
       - name: Upload optimized candidate APK
         uses: actions/upload-artifact@v6
         with:
-          name: agriculture-v1.0.5-licensed-b14-universal
+          name: agriculture-v1.0.5-licensed-b15-universal
           path: source/candidate/
           if-no-files-found: error
           retention-days: 14
