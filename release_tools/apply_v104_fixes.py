@@ -276,10 +276,69 @@ import javax.crypto.BadPaddingException""",
                 runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.success(true) }
             } catch(e:Exception){runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.error("WRITE_FAILED","Unable to write workbook",null) }}""",
         """            try {
-                val stream=openTruncatedOutputStream(uri)
-                ZipOutputStream(stream).use { zip -> if(word!=null){for ((name,bytes) in word){zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()}}else{for ((name,xml) in parts!!){zip.putNextEntry(ZipEntry(name));zip.write(xml.toByteArray(Charsets.UTF_8));zip.closeEntry()}} }
+                if(word!=null){
+                    val sourceXml=word["word/document.xml"] ?: throw IOException("DOCX document.xml missing")
+                    val sourceText=String(sourceXml,Charsets.UTF_8)
+                    require(Regex("<w:t(?:\\s[^>]*)?>.+?</w:t>").containsMatchIn(sourceText)) { "DOCX has no report text" }
+                    val archive=ByteArrayOutputStream()
+                    ZipOutputStream(archive).use { zip ->
+                        for ((name,bytes) in word) {
+                            require(bytes.isNotEmpty()) { "Empty DOCX part: $name" }
+                            zip.putNextEntry(ZipEntry(name));zip.write(bytes);zip.closeEntry()
+                        }
+                    }
+                    val expected=archive.toByteArray()
+                    require(expected.isNotEmpty()) { "Empty DOCX archive" }
+                    openTruncatedOutputStream(uri).use { output -> output.write(expected);output.flush() }
+                    val expectedHash=MessageDigest.getInstance("SHA-256").digest(expected)
+                    val savedDigest=MessageDigest.getInstance("SHA-256")
+                    var savedSize=0L
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        val buffer=ByteArray(8192)
+                        while(true){
+                            val count=input.read(buffer)
+                            if(count<0)break
+                            if(count==0)continue
+                            savedSize+=count
+                            if(savedSize>expected.size.toLong())throw IOException("DOCX read-back is larger than expected")
+                            savedDigest.update(buffer,0,count)
+                        }
+                    } ?: throw IOException("Unable to read back saved DOCX")
+                    require(savedSize==expected.size.toLong() && MessageDigest.isEqual(expectedHash,savedDigest.digest())) { "DOCX read-back differs from generated archive" }
+                    val requiredEntries=setOf("[Content_Types].xml","_rels/.rels","word/document.xml","word/_rels/document.xml.rels")
+                    val savedEntries=mutableSetOf<String>()
+                    var savedDocumentXml:ByteArray?=null
+                    contentResolver.openInputStream(uri)?.use { raw ->
+                        java.util.zip.ZipInputStream(raw).use { input ->
+                            while(true){
+                                val entry=input.nextEntry ?: break
+                                if(entry.name in requiredEntries)savedEntries.add(entry.name)
+                                val capture=if(entry.name=="word/document.xml")ByteArrayOutputStream() else null
+                                val buffer=ByteArray(8192)
+                                while(true){
+                                    val count=input.read(buffer)
+                                    if(count<0)break
+                                    if(count==0)continue
+                                    capture?.write(buffer,0,count)
+                                }
+                                if(capture!=null)savedDocumentXml=capture.toByteArray()
+                                input.closeEntry()
+                            }
+                        }
+                    } ?: throw IOException("Unable to inspect saved DOCX package")
+                    require(savedEntries.containsAll(requiredEntries)) { "Saved DOCX package is incomplete" }
+                    val savedXml=savedDocumentXml ?: throw IOException("Saved DOCX document.xml missing")
+                    val savedText=String(savedXml,Charsets.UTF_8)
+                    require(Regex("<w:t(?:\\s[^>]*)?>.+?</w:t>").containsMatchIn(savedText) && savedXml.contentEquals(sourceXml)) { "Saved DOCX contains no matching report text" }
+                }else{
+                    val stream=openTruncatedOutputStream(uri)
+                    ZipOutputStream(stream).use { zip -> for ((name,xml) in parts!!){zip.putNextEntry(ZipEntry(name));zip.write(xml.toByteArray(Charsets.UTF_8));zip.closeEntry()} }
+                }
                 runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.success(true) }
-            } catch(e:Throwable){runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.error("WRITE_FAILED","Unable to write document",null) }}""",
+            } catch(e:Throwable){
+                android.util.Log.e("DocumentExport","DOCX save/read-back verification failed",e)
+                runOnUiThread { exportResult=null;exportParts=null;docxParts=null;reply.error(if(word!=null)"DOCX_WRITE_VERIFY_FAILED" else "WRITE_FAILED","Unable to save document",null) }
+            }""",
         "MainActivity export thread",
     )
     s = rep(
