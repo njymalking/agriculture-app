@@ -18,10 +18,14 @@ void main(){
     final png=bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes);
     image.dispose();picture.dispose();
     final data=[
-      ReportData({'id':47,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01','right_header':'ترويسة أولى','left_header':'مكتب أول','right_logo':png,'left_logo':png,beneficiaryColumn:encodeBeneficiaries({for(var n=1;n<=120;n++) n:'مزارع اختبار $n'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),
+      ReportData({'id':47,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01','right_header':'ترويسة أولى','left_header':'مكتب أول','right_logo':png,'left_logo':png,beneficiaryColumn:encodeBeneficiaries({1:'مزارع اختبار'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),
       ReportData({'id':12,'description':'نشاط ثان','status':'approved','activity_date':'2026-12-02','right_header':'ترويسة ثانية','left_header':'مكتب ثان','right_logo':png,'left_logo':png},[]),
     ];
-    final parts=await reportDocxParts(data);
+    final longDocxData=[
+      ReportData({...data[0].values,beneficiaryColumn:encodeBeneficiaries({for(var n=1;n<=120;n++) n:'مزارع اختبار $n'})},data[0].images),
+      data[1],
+    ];
+    final parts=await reportDocxParts(longDocxData);
     final doc=utf8.decode(parts['word/document.xml']!);
     expect(doc,contains('نشاط أول'));expect(doc,contains('نشاط ثان'));
     expect(doc,contains('مزارع اختبار'));expect(doc,contains('w:type w:val="nextPage"'));
