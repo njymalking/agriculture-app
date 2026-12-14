@@ -279,7 +279,7 @@ import javax.crypto.BadPaddingException""",
                 if(word!=null){
                     val sourceXml=word["word/document.xml"] ?: throw IOException("DOCX document.xml missing")
                     val sourceText=String(sourceXml,Charsets.UTF_8)
-                    require(Regex("<w:t(?:\\s[^>]*)?>.+?</w:t>").containsMatchIn(sourceText)) { "DOCX has no report text" }
+                    require(Regex("<w:t[^>]*>[^<]+</w:t>").containsMatchIn(sourceText)) { "DOCX has no report text" }
                     val archive=ByteArrayOutputStream()
                     ZipOutputStream(archive).use { zip ->
                         for ((name,bytes) in word) {
@@ -329,7 +329,7 @@ import javax.crypto.BadPaddingException""",
                     require(savedEntries.containsAll(requiredEntries)) { "Saved DOCX package is incomplete" }
                     val savedXml=savedDocumentXml ?: throw IOException("Saved DOCX document.xml missing")
                     val savedText=String(savedXml,Charsets.UTF_8)
-                    require(Regex("<w:t(?:\\s[^>]*)?>.+?</w:t>").containsMatchIn(savedText) && savedXml.contentEquals(sourceXml)) { "Saved DOCX contains no matching report text" }
+                    require(Regex("<w:t[^>]*>[^<]+</w:t>").containsMatchIn(savedText) && savedXml.contentEquals(sourceXml)) { "Saved DOCX contains no matching report text" }
                 }else{
                     val stream=openTruncatedOutputStream(uri)
                     ZipOutputStream(stream).use { zip -> for ((name,xml) in parts!!){zip.putNextEntry(ZipEntry(name));zip.write(xml.toByteArray(Charsets.UTF_8));zip.closeEntry()} }
