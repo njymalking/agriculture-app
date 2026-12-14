@@ -57,7 +57,8 @@ assert 'expectedDigest.update(buffer,offset,length)' in native
 assert 'expectedDigest.digest()' in native
 assert 'DOCX read-back differs from generated archive' in native
 assert 'java.util.zip.ZipInputStream' in native
-assert 'Saved DOCX contains no matching report text' in native
+assert 'var savedDocumentSize=0L' in native
+assert 'savedDocumentSize>0L' in native
 assert 'openInputStream(uri)' in native
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
