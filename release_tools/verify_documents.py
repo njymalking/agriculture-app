@@ -31,6 +31,9 @@ assert 'word/styles.xml' in parts
 backup_repository = Path('source/lib/backup_repository.dart').read_text(encoding='utf-8')
 assert 'return bytes == null ? null : Uint8List.fromList(bytes);' in backup_repository
 native = Path('source/native/android/MainActivity.kt').read_text(encoding='utf-8')
+pages = Path('source/lib/report_pages.dart').read_text(encoding='utf-8')
+assert 'DOCX_WRITE_VERIFY_FAILED' in pages
+assert 'اختر مجلدًا محليًا مثل التنزيلات وأعد المحاولة' in pages
 assert 'val allowed=required+"word/styles.xml"' in native
 assert 'it in allowed ||' in native
 assert 'word/header[0-9]+' in native
