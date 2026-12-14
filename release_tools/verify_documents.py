@@ -45,6 +45,9 @@ assert second_start>=2, f'First report did not paginate before the next report: 
 assert all('رقمالسجل' in value and '47' in value for value in page_text[:second_start]), 'The first report header was not repeated on every page of its section'
 assert all('رقمالسجل' in value and '12' in value for value in page_text[second_start:]), 'The next report header leaked or was not repeated on its own section pages'
 native = Path('source/native/android/MainActivity.kt').read_text(encoding='utf-8')
+pages = Path('source/lib/report_pages.dart').read_text(encoding='utf-8')
+assert 'DOCX_WRITE_VERIFY_FAILED' in pages
+assert 'اختر مجلدًا محليًا مثل التنزيلات وأعد المحاولة' in pages
 assert 'word/header[0-9]+' in native
 assert 'word/_rels/header[0-9]+' in native
 assert 'parts.size<=3000' in native
