@@ -39,7 +39,10 @@ assert 'it in allowed ||' in native
 assert 'word/header[0-9]+' in native
 assert 'word/_rels/header[0-9]+' in native
 assert 'parts.size<=3000' in native
-assert 'val archive=ByteArrayOutputStream()' in native
+assert 'val expectedDigest=MessageDigest.getInstance("SHA-256")' in native
+assert 'val digestOutput=object:OutputStream()' in native
+assert 'expectedDigest.update(buffer,offset,length)' in native
+assert 'expectedDigest.digest()' in native
 assert 'DOCX read-back differs from generated archive' in native
 assert 'java.util.zip.ZipInputStream' in native
 assert 'Saved DOCX contains no matching report text' in native
