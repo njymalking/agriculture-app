@@ -45,7 +45,6 @@ window.addEventListener('load',async()=>{
 edit('assets/report_template.html',template)
 def pages(s):
     s=rep(s,"import 'package:flutter/material.dart';","import 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';")
-    s=rep(s,"String reportLoadCode(Object? error) {","String reportLoadCode(Object? error) {\n  if(error is PlatformException){\n    if(error.code=='DOCX_WRITE_VERIFY_FAILED')return 'تعذر التحقق من ملف Word بعد حفظه؛ لم يُعلن التطبيق نجاح التصدير. اختر مجلدًا محليًا مثل التنزيلات وأعد المحاولة.';\n    if(error.code=='WRITE_FAILED')return 'تعذرت كتابة الملف إلى مزود التخزين المحدد.';\n    if(error.code=='DOCX_FAILED')return 'تعذر بدء إنشاء ملف Word.';\n  }")
     s=rep(s,'  Future<void> preview(int id) async {',(tools/'batch_picker.dart.inc').read_text(encoding='utf-8')+ '\n  Future<void> preview(int id) async {')
     s=rep(s,"appBar:AppBar(title:const Text('التقارير الفنية')),","appBar:AppBar(title:const Text('التقارير الفنية'),actions:[IconButton(tooltip:'تصدير عدة تقارير',onPressed:busy?null:()=>exportBatch(),icon:const Icon(Icons.library_books_outlined))]),")
     s=rep(s,"if(a=='preview')preview(id);","if(a=='preview')preview(id);if(a=='docx')exportBatch(onlyId:id);")
