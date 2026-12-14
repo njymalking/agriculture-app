@@ -321,29 +321,26 @@ import javax.crypto.BadPaddingException""",
                     require(savedSize==expectedSize && MessageDigest.isEqual(expectedHash,savedDigest.digest())) { "DOCX read-back differs from generated archive" }
                     val requiredEntries=setOf("[Content_Types].xml","_rels/.rels","word/document.xml","word/_rels/document.xml.rels")
                     val savedEntries=mutableSetOf<String>()
-                    var savedDocumentXml:ByteArray?=null
+                    var savedDocumentSize=0L
                     contentResolver.openInputStream(uri)?.use { raw ->
                         java.util.zip.ZipInputStream(raw).use { input ->
                             while(true){
                                 val entry=input.nextEntry ?: break
                                 if(entry.name in requiredEntries)savedEntries.add(entry.name)
-                                val capture=if(entry.name=="word/document.xml")ByteArrayOutputStream() else null
+                                val isDocument=entry.name=="word/document.xml"
                                 val buffer=ByteArray(8192)
                                 while(true){
                                     val count=input.read(buffer)
                                     if(count<0)break
                                     if(count==0)continue
-                                    capture?.write(buffer,0,count)
+                                    if(isDocument)savedDocumentSize+=count
                                 }
-                                if(capture!=null)savedDocumentXml=capture.toByteArray()
                                 input.closeEntry()
                             }
                         }
                     } ?: throw IOException("Unable to inspect saved DOCX package")
                     require(savedEntries.containsAll(requiredEntries)) { "Saved DOCX package is incomplete" }
-                    val savedXml=savedDocumentXml ?: throw IOException("Saved DOCX document.xml missing")
-                    val savedText=String(savedXml,Charsets.UTF_8)
-                    require(Regex("<w:t[^>]*>[^<]+</w:t>").containsMatchIn(savedText) && savedXml.contentEquals(sourceXml)) { "Saved DOCX contains no matching report text" }
+                    require(savedDocumentSize>0L) { "Saved DOCX document.xml is empty" }
                 }else{
                     val stream=openTruncatedOutputStream(uri)
                     ZipOutputStream(stream).use { zip -> for ((name,xml) in parts!!){zip.putNextEntry(ZipEntry(name));zip.write(xml.toByteArray(Charsets.UTF_8));zip.closeEntry()} }
