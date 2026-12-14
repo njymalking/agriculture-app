@@ -29,8 +29,8 @@ void main(){
     final png=bytes.buffer.asUint8List(bytes.offsetInBytes,bytes.lengthInBytes);
     image.dispose();picture.dispose();
     final data=[
-      ReportData({'id':1,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01','right_logo':png,'left_logo':png,beneficiaryColumn:encodeBeneficiaries({1:'مزارع اختبار'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),
-      ReportData({'id':2,'description':'نشاط ثان','status':'approved','activity_date':'2026-12-02','right_logo':png,'left_logo':png},[]),
+      ReportData({'id':47,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01','right_logo':png,'left_logo':png,beneficiaryColumn:encodeBeneficiaries({for(var n=1;n<=120;n++) n:'مزارع اختبار $n'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),
+      ReportData({'id':12,'description':'نشاط ثان','status':'approved','activity_date':'2026-12-02','right_logo':png,'left_logo':png},[]),
     ];
     final parts=await reportDocxParts(data);
     final doc=utf8.decode(parts['word/document.xml']!);
