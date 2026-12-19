@@ -95,22 +95,45 @@ replace(
     "_cell(_p('النشاط:',bold:true,align:'center'),10000,green:true,span:5)",
     "_cell(_p('النشاط: '+(v['activity_number']??(i+1)).toString(),bold:true,align:'center'),10000,green:true,span:5)",
 )
-# The template is minified and its static title text has changed between
-# source revisions. Match the semantic DOM call, not one historical phrase.
+# apply_v105_fixes.py runs before this script. It changes the PDF page
+# title from an inline literal to the reportTitle variable and also injects
+# reportNumber. Patch that actual post-v1.0.5 structure first; retain a
+# fallback for older source-template variants.
 import re
 
 template_path = root / "assets/report_template.html"
 template_source = template_path.read_text(encoding="utf-8")
 
-if "v.activity_number" not in template_source:
+activity_title = "النشاط: "
+report_title_pattern = re.compile(
+    r"const v=p\\.values\\|\\|\\{\\}, images=p\\.images\\|\\|\\[\\], "
+    r"textExtras=\\[\\], captionExtras=\\[\\];const reportTitle='[^']*'.*?;"
+)
+report_title_matches = list(report_title_pattern.finditer(template_source))
+
+if len(report_title_matches) == 1:
+    template_source = report_title_pattern.sub(
+        "const v=p.values||{}, images=p.images||[], textExtras=[], captionExtras=[];"
+        "const reportTitle='النشاط: '+String(v.activity_number||reportNumber||'');",
+        template_source,
+        count=1,
+    )
+elif len(report_title_matches) > 1:
+    raise SystemExit(
+        "assets/report_template.html: multiple v1.0.5 reportTitle declarations "
+        f"found ({len(report_title_matches)})"
+    )
+elif "const reportTitle='النشاط: '" not in template_source:
+    # Older templates have a literal title directly in page().
     title_pattern = re.compile(
-        r"f\.append\(el\('div','title','[^']*'\)\)"
+        r"f\\.append\\(el\\('div','title','[^']*'\\)\\)"
     )
     title_matches = list(title_pattern.finditer(template_source))
     if len(title_matches) != 1:
         raise SystemExit(
-            "assets/report_template.html: expected exactly one static page title "
-            f"DOM call, found {len(title_matches)}"
+            "assets/report_template.html: could not identify one supported PDF "
+            "title structure (v1.0.5 reportTitle or legacy page title); "
+            f"legacy matches={len(title_matches)}, reportTitle declarations={len(report_title_matches)}"
         )
     template_source = title_pattern.sub(
         "f.append(el('div','title','النشاط: '+String(v.activity_number||'')+' — متابعة'))",
@@ -118,20 +141,23 @@ if "v.activity_number" not in template_source:
         count=1,
     )
 
-if "cell(a,'th','النشاط: '+String(v.activity_number||''),5)" not in template_source:
-    table_pattern = re.compile(r"cell\(a,'th','[^']*',5\)")
+# Keep the PDF table heading aligned with the title on every report.
+table_title = "cell(a,'th','النشاط: '+String(v.activity_number||reportNumber||''),5)"
+if table_title not in template_source:
+    table_pattern = re.compile(r"cell\\(a,'th','[^']*',5\\)")
     table_matches = list(table_pattern.finditer(template_source))
     if len(table_matches) != 1:
         raise SystemExit(
-            "assets/report_template.html: expected exactly one activity table heading, "
-            f"found {len(table_matches)}"
+            "assets/report_template.html: expected exactly one supported activity "
+            f"table heading, found {len(table_matches)}"
         )
-    template_source = table_pattern.sub(
-        "cell(a,'th','النشاط: '+String(v.activity_number||''),5)",
-        template_source,
-        count=1,
-    )
+    template_source = table_pattern.sub(table_title, template_source, count=1)
 
+if "reportTitle='النشاط: '" in template_source:
+    assert "String(v.activity_number||reportNumber||'')" in template_source
+else:
+    assert "النشاط: '+String(v.activity_number||'')" in template_source
+assert table_title in template_source
 template_path.write_text(template_source, encoding="utf-8")
 assert "النشاط: '+String(v.activity_number||'')" in template_source
 
