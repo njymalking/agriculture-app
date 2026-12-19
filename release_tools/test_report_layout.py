@@ -142,8 +142,12 @@ def single_report_activity_number_case(page, folder):
     assert not re.search(r'النشاط:\s*1(?!\d)', page_text), page_text
     out = OUT / 'report-single-activity-10.pdf'
     page.pdf(path=str(out), prefer_css_page_size=True, print_background=True)
-    pdf_text = ''.join(p.extract_text() or '' for p in PdfReader(str(out)).pages)
-    assert '10' in pdf_text and 'النشاط' in pdf_text, pdf_text
+    pdf_pages = PdfReader(str(out)).pages
+    assert len(pdf_pages) == 1
+    pdf_text = ''.join(p.extract_text() or '' for p in pdf_pages)
+    # Chromium PDF text extraction emits RTL Arabic presentation forms in visual order,
+    # so verify exact Arabic text in the DOM above and the rendered page count + activity number here.
+    assert '10' in pdf_text and re.search(r'10\s*:', pdf_text), pdf_text
     return dict(count='single-activity-10', mode='single', pages=1)
 
 
