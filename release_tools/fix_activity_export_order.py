@@ -138,7 +138,7 @@ elif "const reportTitle='النشاط: '" not in template_source:
 # The activity title already appears in the report's repeating header.
 # Remove the redundant full-width table row so it is shown only once.
 table_row_pattern = re.compile(
-    r"let a=r\\(\\);cell\\(a,'th','[^']*',5\\);a=r\\(\\);for"
+    r"let a=r\(\);cell\(a,'th','[^']*',5\);a=r\(\);for"
 )
 table_row_matches = list(table_row_pattern.finditer(template_source))
 if len(table_row_matches) != 1:
@@ -152,7 +152,7 @@ if "reportTitle='النشاط: '" in template_source:
     assert "String(v.activity_number||reportNumber||'')" in template_source
 else:
     assert "النشاط: '+String(v.activity_number||'')" in template_source
-assert not re.search(r"cell\\(a,'th','النشاط:[^']*',5\\)", template_source)
+assert not re.search(r"cell\(a,'th','النشاط:[^']*',5\)", template_source)
 template_path.write_text(template_source, encoding="utf-8")
 assert "النشاط:" in template_source
 
