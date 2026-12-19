@@ -22,16 +22,16 @@ def edit(path, transform):
 
 def fix_report_template(s):
     start = s.index("function placePhotos(")
-    replacement = r'''function placePhotos(startAfterText=false){
+    replacement = r'''function placePhotos(startFrame=main){
   if(!rows.length){
     const title=el('div','evidence',evidenceTitle),empty=el('div','empty','لا توجد صور مرفقة');
-    main.append(title,empty);
-    const room=contentRoom(main,title);
+    startFrame.append(title,empty);
+    const room=contentRoom(startFrame,title);
     const used=(title.getBoundingClientRect().height+empty.getBoundingClientRect().height+2*mm);
-    if(used>room){title.remove();empty.remove();const f=page();f.append(title,empty);}
-    return;
+    if(used>room){title.remove();empty.remove();const f=page();f.append(title,empty);return f;}
+    return startFrame;
   }
-  let f=startAfterText?page():main,g=gallery(f),i=0;
+  let f=startFrame,g=gallery(f),i=0,freshPage=false;
   while(i<rows.length){
     const room=contentRoom(f,g);
     const batch=[];
@@ -42,11 +42,10 @@ def fix_report_template(s):
       batch.push(row);
     }
     if(!batch.length){
-      if(f===main){
+      if(!freshPage){
         g.previousElementSibling.remove();g.remove();
-        f=page();g=gallery(f);continue;
+        f=page();g=gallery(f);freshPage=true;continue;
       }
-      // Gracefully shrink a single tall photo row on continuation pages instead of failing print.
       const row=rows[i];g.append(row);
       let lo=12*mm,hi=46*mm,fitted=false;
       for(let n=0;n<16;n++){
@@ -67,46 +66,45 @@ def fix_report_template(s):
       for(const row of batch)fitRow(row,low);
     }
     i+=batch.length;
-    if(i<rows.length){f=page();g=gallery(f);}
+    if(i<rows.length){f=page();g=gallery(f);freshPage=true;}
   }
+  return f;
 }
-function appendExtras(items){
+function appendExtras(items,startFrame=main){
+  let f=startFrame;
   for(const extra of items){
     let rest=extra.text;
     while(rest){
-      const f=page();
-      f.append(el('div','cont-title',extra.label+' — تتمة'));
+      const title=el('div','cont-title',extra.label+' — تتمة');
       const box=el('div','continuation');
-      f.append(box);
+      f.append(title,box);
       const room=contentRoom(f,box);
+      if(room<12*mm){title.remove();box.remove();f=page();continue;}
       const chars=Array.from(rest);
-      let lo=1,hi=Math.min(chars.length,1200),best=1;
-      box.textContent=chars.slice(0,hi).join('');
-      if(box.getBoundingClientRect().height<=room){
-        best=hi;
-      } else {
-        while(lo<=hi){
-          const mid=(lo+hi)>>1;
-          box.textContent=chars.slice(0,mid).join('');
-          if(box.getBoundingClientRect().height<=room){best=mid;lo=mid+1;}else{hi=mid-1;}
-        }
+      let lo=1,hi=Math.min(chars.length,1200),best=0;
+      while(lo<=hi){
+        const mid=(lo+hi)>>1;
+        box.textContent=chars.slice(0,mid).join('');
+        if(box.getBoundingClientRect().height<=room){best=mid;lo=mid+1;}else{hi=mid-1;}
       }
-      // Prefer breaking on whitespace when splitting mid-word.
+      if(best===0){title.remove();box.remove();f=page();continue;}
       if(best<chars.length&&best>40){
         const cut=chars.slice(0,best).lastIndexOf(' ');
         if(cut>best*0.7)best=cut+1;
       }
       box.textContent=chars.slice(0,best).join('').trimEnd();
       rest=chars.slice(best).join('').trimStart();
+      if(rest)f=page();
     }
   }
+  return f;
 }
     const headerImgs=Array.from(main.querySelectorAll('img'));
     const imgs=[...headerImgs,...rows.flatMap(row=>Array.from(row.querySelectorAll('img')))];
     await Promise.all(imgs.map(img=>img.decode().catch(()=>{})));
-    appendExtras(textExtras);
-    placePhotos(textExtras.length>0);
-    appendExtras(captionExtras);
+    const textFrame=appendExtras(textExtras);
+    const photoFrame=placePhotos(textFrame);
+    appendExtras(captionExtras,photoFrame);
     if(Array.isArray(people)&&people.length){
       let i=0;
       while(i<people.length){

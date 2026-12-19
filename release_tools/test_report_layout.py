@@ -111,6 +111,60 @@ def batch_case(page, folder):
     return dict(count='batch-3', mode='multi', pages=pages)
 
 
+def populated_reports_case(page, folder):
+    role_text = 'يتابع الفريق تنفيذ النشاط الزراعي وينسق العمل الميداني مع المستفيدين بصورة منتظمة'
+    reports = []
+    for idx, record_id in enumerate((2, 1)):
+        vals = dict(
+            id=record_id,
+            status='approved',
+            activity_date='2026-12-17' if idx == 0 else '2026-12-15',
+            governorate='تعز',
+            district='التعزية',
+            isolation='شعبانية سفلى',
+            village='المبرع' if idx == 0 else 'العراكم',
+            description='تنفيذ نشاط زراعي ميداني ومتابعة المستفيدين وتوثيق النتائج.',
+            indicator='عدد المستفيدين',
+            unit='مزارع',
+            achieved=83 if idx == 0 else 65,
+            executor=role_text,
+            director_role=role_text,
+            coordinator_role=role_text,
+            association_role=role_text,
+            challenges=role_text,
+            outcomes=role_text,
+        )
+        image_count = 3 if idx == 0 else 2
+        reports.append(dict(
+            values=vals,
+            images=[dict(src=png(640, 360), caption='') for _ in range(image_count)],
+            beneficiary_names=[],
+        ))
+    html = folder / 'populated-reports.html'
+    html.write_text(
+        TEMPLATE.replace('__BENEFICIARY_NAMES__', '[]').replace(
+            '__REPORT_JSON__', json.dumps({'reports': reports}, ensure_ascii=False)
+        ),
+        encoding='utf-8',
+    )
+    page.goto(html.as_uri(), wait_until='load')
+    wait_for_report_ready(page, 30000)
+    assert page.locator('.page').count() == 2
+    assert page.locator('.cont-title').count() == 0
+    assert page.locator('.header').count() == 2
+    assert page.locator('.photo').count() == 5
+    first_text = page.locator('.page').nth(0).inner_text()
+    second_text = page.locator('.page').nth(1).inner_text()
+    assert 'بسم الله الرحمن الرحيم' in first_text and 'رقم السجل: 2' in first_text
+    assert 'بسم الله الرحمن الرحيم' in second_text and 'رقم السجل: 1' in second_text
+    assert role_text in first_text and role_text in second_text
+    out = OUT / 'report-populated-multi.pdf'
+    page.pdf(path=str(out), prefer_css_page_size=True, print_background=True)
+    pdf = PdfReader(str(out))
+    assert len(pdf.pages) == 2
+    return dict(count='populated-2', mode='multi', pages=2)
+
+
 def large_batch_case(page, folder):
     reports=[]
     for idx in range(12):

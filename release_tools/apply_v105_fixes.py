@@ -93,6 +93,36 @@ def fix_report_template_rtl(s):
         "for(const [k,n] of [['director_role',65],['coordinator_role',42],['association_role',42],['challenges',60],['outcomes',105]])cell(a,'td',first(k,n),1,1,'rtl-text');",
         "roles/challenges/outcomes rtl-text class",
     )
+    s = rep(
+        s,
+        "function first(k,n){const raw=str(v[k]);const [a,b]=split(raw,n,n>200?6:n>70?3:2);if(b)textExtras.push({label:labels[k],text:b});return a+(b?' … (يتبع)':'')}",
+        "function first(k,n){const raw=str(v[k]);const [a,b]=split(raw,Math.max(n,90),n>200?6:n>70?3:2);if(b)textExtras.push({label:labels[k],text:b});return a+(b?' … (يتبع)':'')}",
+        "preserve normal PDF table cell content before continuation",
+    )
+    s = rep(
+        s,
+        "async function renderReport(p,people){",
+        "async function renderReport(p,people,reportNumber){",
+        "PDF report sequence argument",
+    )
+    s = rep(
+        s,
+        "const v=p.values||{}, images=p.images||[], textExtras=[], captionExtras=[];",
+        "const v=p.values||{}, images=p.images||[], textExtras=[], captionExtras=[];\\nconst reportTitle='التقرير الفني — '+reportNumber+' • رقم السجل: '+(v.id===undefined||v.id===null?'غير محدد':str(v.id));",
+        "PDF report identity",
+    )
+    s = rep(
+        s,
+        "function page(withHeader=false){const outer=el('section','page'),f=el('div','frame');outer.append(f);root.append(outer);if(withHeader){const h=el('header','header');for(const k of ['right','center','left']){const c=el('div'),l=el('div','logo');if(validImage(v[k+'_logo']))l.append(image(v[k+'_logo'],'شعار '+k));if(l.children.length)c.append(l);if(k!=='center')c.append(el('div','headtext',heads[k]));h.append(c)}if(h.textContent.trim()||h.querySelector('img'))f.append(h)}else f.append(el('div','title','التقرير الفني — متابعة'));if(v.status!=='approved')f.append(el('div','draft','مسودة — غير معتمدة'));return f}",
+        "function page(withHeader=false){const outer=el('section','page'),f=el('div','frame');outer.append(f);root.append(outer);if(withHeader){const h=el('header','header');for(const k of ['right','center','left']){const c=el('div'),l=el('div','logo');if(validImage(v[k+'_logo']))l.append(image(v[k+'_logo'],'شعار '+k));if(l.children.length)c.append(l);if(k==='center')c.append(el('div','headtext','بسم الله الرحمن الرحيم'));else c.append(el('div','headtext',heads[k]));h.append(c)}f.append(h);f.append(el('div','title',reportTitle));}else f.append(el('div','title',reportTitle+' — متابعة'));if(v.status!=='approved')f.append(el('div','draft','مسودة — غير معتمدة'));return f}",
+        "PDF standard header and continuation title",
+    )
+    s = rep(
+        s,
+        "for(const p of reports)await renderReport(p,Array.isArray(p.beneficiary_names)?p.beneficiary_names:legacyPeople);",
+        "for(let i=0;i<reports.length;i++){const p=reports[i];await renderReport(p,Array.isArray(p.beneficiary_names)?p.beneficiary_names:legacyPeople,i+1);}",
+        "PDF sequential report numbering",
+    )
     return s
 
 
