@@ -87,17 +87,17 @@ replace(
     "      for(final id in ids){stage='BATCH-LOAD-$id';final report=await widget.repo.load(id);report.values['activity_number']=activityNumbers[id]??1;data.add(report);}",
 )
 
-# The ordinary single-report PDF action uses preview(), not exportBatch().
-# Give that path the same month-based activity number before serializing the
-# one-report payload; otherwise the PDF template falls back to reportNumber=1.
+# The single-report preview callback has changed names across source snapshots.
+# Match the actual call site rather than requiring one specific method name.
 preview_pattern = re.compile(
-    r"(Future<void> preview\(int id\) async \{.*?)(await previewReport\((\w+)\);)",
+    r"(.*?)(await\\s+previewReport\\((\\w+)\\)\\s*;)",
     re.S,
 )
-preview_matches = list(preview_pattern.finditer((root / "lib/report_pages.dart").read_text(encoding="utf-8")))
+preview_source = (root / "lib/report_pages.dart").read_text(encoding="utf-8")
+preview_matches = list(preview_pattern.finditer(preview_source))
 if len(preview_matches) != 1:
     raise SystemExit(
-        "lib/report_pages.dart: expected one single-report preview call, "
+        "lib/report_pages.dart: expected exactly one previewReport call, "
         f"found {len(preview_matches)}"
     )
 preview_match = preview_matches[0]
@@ -107,8 +107,12 @@ preview_injection = (
     "final _activityNumbers=monthlyActivityNumbers(_activityRows);"
     + report_var + ".values['activity_number']=_activityNumbers[id]??1;"
 )
-preview_source = (root / "lib/report_pages.dart").read_text(encoding="utf-8")
-preview_source = preview_source[:preview_match.start(2)] + preview_injection + preview_match.group(2) + preview_source[preview_match.end(2):]
+preview_source = (
+    preview_source[:preview_match.start(2)]
+    + preview_injection
+    + preview_match.group(2)
+    + preview_source[preview_match.end(2):]
+)
 (root / "lib/report_pages.dart").write_text(preview_source, encoding="utf-8")
 replace(
     "lib/report_docx.dart",
