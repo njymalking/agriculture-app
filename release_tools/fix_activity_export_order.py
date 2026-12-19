@@ -106,7 +106,6 @@ template_source = template_path.read_text(encoding="utf-8")
 
 report_title_pattern = re.compile(
     r"const v=p\.values\|\|\{\}, images=p\.images\|\|\[\], "
-    r"textExtras=\[\], captionExtras=\[\];const reportTitle='[^']*'.*?;"
     r"textExtras=\[\], captionExtras=\[\];const reportTitle=.*?;"
 )
 report_title_matches = list(report_title_pattern.finditer(template_source))
@@ -125,8 +124,8 @@ elif len(report_title_matches) > 1:
     )
 elif "const reportTitle='النشاط: '" not in template_source:
     # Older templates have a literal title directly in page().
+    title_pattern = re.compile(
         r"f\.append\(el\('div','title','[^']*'\)\)"
-        r"f\\.append\\(el\\('div','title','[^']*'\\)\\)"
     )
     title_matches = list(title_pattern.finditer(template_source))
     if len(title_matches) != 1:
@@ -143,8 +142,8 @@ elif "const reportTitle='النشاط: '" not in template_source:
 
 # Keep the PDF table heading aligned with the title on every report.
 table_title = "cell(a,'th','النشاط: '+String(v.activity_number||reportNumber||''),5)"
+if table_title not in template_source:
     table_pattern = re.compile(r"cell\(a,'th','[^']*',5\)")
-    table_pattern = re.compile(r"cell\\(a,'th','[^']*',5\\)")
     table_matches = list(table_pattern.finditer(template_source))
     if len(table_matches) != 1:
         raise SystemExit(
