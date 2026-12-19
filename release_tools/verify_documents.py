@@ -22,8 +22,8 @@ assert len(doc.element.xpath('.//w:sectPr/w:type[@w:val="nextPage"]'))==1
 for index,section in enumerate(doc.sections,start=1):
     assert not section.header.is_linked_to_previous
     header_text=' '.join([p.text for p in section.header.paragraphs]+[cell.text for table in section.header.tables for row in table.rows for cell in row.cells])
-    assert f'التقرير الفني — {index}' in header_text
-    assert f'رقم السجل: {47 if index == 1 else 12}' in header_text
+    assert f'النشاط: {index}' in header_text
+    assert 'رقم السجل:' not in header_text
     assert len(section.header._element.xpath('.//w:drawing'))==2
 assert 'word/header1.xml' in parts and 'word/header2.xml' in parts
 assert 'word/_rels/header1.xml.rels' in parts and 'word/_rels/header2.xml.rels' in parts
@@ -61,8 +61,8 @@ rendered_pages=PdfReader(rendered_pdf).pages
 page_text=[''.join((c for c in (page.extract_text() or '') if not c.isspace())) for page in rendered_pages]
 second_start=next((i for i,value in enumerate(page_text) if 'نشاطثان' in value),-1)
 assert second_start>=2, f'First report did not paginate before the next report: {len(page_text)} pages, second report at {second_start}'
-assert all('رقمالسجل' in value and '47' in value for value in page_text[:second_start]), 'The first report header was not repeated on every page of its section'
-assert all('رقمالسجل' in value and '12' in value for value in page_text[second_start:]), 'The next report header leaked or was not repeated on its own section pages'
+assert all('النشاط:1' in value for value in page_text[:second_start]), 'The first activity label was not repeated on every page of its section'
+assert all('النشاط:2' in value for value in page_text[second_start:]), 'The next activity label leaked or was not repeated on its own section pages'
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1200,'height':1500})
@@ -78,6 +78,8 @@ with sync_playwright() as p:
     assert page.locator('table.body').count()==2
     assert page.locator('html').get_attribute('dir')=='rtl'
     assert page.locator('td.rtl-text').count()>=14
+    assert 'النشاط: 1' in page.locator('table.body').nth(0).inner_text()
+    assert 'النشاط: 2' in page.locator('table.body').nth(1).inner_text()
     assert page.locator('.beneficiary-name').count()==1
     assert page.locator('table.body').nth(0).evaluate("(e)=>e.closest('.page')!==document.querySelectorAll('table.body')[1].closest('.page')")
     count=page.locator('.page').count()
@@ -86,4 +88,4 @@ with sync_playwright() as p:
     browser.close()
 (out/'docx_parts.json').unlink()
 (out/'batch_report.html').unlink()
-(out/'RESULT.txt').write_text('PASS: multi-page DOCX sections, report-specific repeating headers, sequential numbering, saved-file read-back integrity, and multi-report PDF.')
+(out/'RESULT.txt').write_text('PASS: oldest-first activity ordering, monthly activity numbering, independent repeating DOCX headers, saved-file read-back integrity, and multi-report PDF.')
