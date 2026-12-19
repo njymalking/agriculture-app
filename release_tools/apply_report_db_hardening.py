@@ -89,6 +89,8 @@ def repository(source):
         'technical_reports',
         const {
           'activity_date': 'TEXT',
+          // Required by creation-time ordering; legacy rows are backfilled below.
+          'created_at': 'TEXT',
           'display_hijri_date': 'TEXT',
           'location_id': 'INTEGER',
           'description': 'TEXT',
@@ -110,6 +112,11 @@ def repository(source):
           'beneficiaries_json': 'TEXT',
         },
         identityColumns: {'id'},
+      );
+      // Preserve old records and give them a deterministic legacy timestamp.
+      // New records keep their real created_at value.
+      await tx.execute(
+        "UPDATE technical_reports SET created_at=coalesce(nullif(trim(created_at),''),nullif(activity_date,''),'1970-01-01 00:00:00') WHERE created_at IS NULL OR trim(created_at)=''",
       );
       if (attachments) {
         final exists = await tx.rawQuery(
