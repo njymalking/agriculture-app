@@ -108,7 +108,7 @@ def fix_report_template_rtl(s):
     s = rep(
         s,
         "const v=p.values||{}, images=p.images||[], textExtras=[], captionExtras=[];",
-        "const v=p.values||{}, images=p.images||[], textExtras=[], captionExtras=[];\\nconst reportTitle='التقرير الفني — '+reportNumber+' • رقم السجل: '+(v.id===undefined||v.id===null?'غير محدد':str(v.id));",
+        "const v=p.values||{}, images=p.images||[], textExtras=[], captionExtras=[];const reportTitle='التقرير الفني — '+reportNumber+' • رقم السجل: '+(v.id===undefined||v.id===null?'غير محدد':str(v.id));",
         "PDF report identity",
     )
     s = rep(
