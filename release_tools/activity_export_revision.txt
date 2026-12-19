@@ -1,0 +1,1 @@
+Activity export revision: oldest-first ordering by technical_reports.created_at and monthly activity numbering shared by PDF and DOCX. The production workflow applies fix_activity_export_order.py after all report-export patches.
