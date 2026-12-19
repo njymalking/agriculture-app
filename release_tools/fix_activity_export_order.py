@@ -1,0 +1,136 @@
+from pathlib import Path
+
+root = Path("source")
+
+def replace(path, old, new, expected=1):
+    p = root / path
+    source = p.read_text(encoding="utf-8")
+    count = source.count(old)
+    if count != expected:
+        raise SystemExit(f"{path}: expected {expected} occurrence(s), found {count}: {old[:100]!r}")
+    p.write_text(source.replace(old, new), encoding="utf-8")
+
+replace(
+    "lib/report_repository.dart",
+    "SELECT r.id,r.activity_date,r.display_hijri_date,r.description,r.indicator,r.achieved,r.unit,r.status,l.governorate,l.district,l.isolation,l.village FROM technical_reports r",
+    "SELECT r.id,r.created_at,r.activity_date,r.display_hijri_date,r.description,r.indicator,r.achieved,r.unit,r.status,l.governorate,l.district,l.isolation,l.village FROM technical_reports r",
+)
+
+replace(
+    "lib/report_export.dart",
+    "const int maxBatchReports = 500;\n",
+    """const int maxBatchReports = 500;
+
+List<int> orderedReportIds(
+  List<Map<String,Object?>> reports,
+  Iterable<int> selectedIds,
+) {
+  final selected=selectedIds.toSet();
+  final rows=reports.where((r)=>selected.contains(r['id'] as int)).toList();
+  rows.sort((a,b){
+    final byCreated=clean(a['created_at']).compareTo(clean(b['created_at']));
+    return byCreated!=0?byCreated:(a['id'] as int).compareTo(b['id'] as int);
+  });
+  return rows.map((r)=>r['id'] as int).toList();
+}
+
+Map<int,int> monthlyActivityNumbers(List<Map<String,Object?>> reports) {
+  final rows=[...reports];
+  rows.sort((a,b){
+    final byCreated=clean(a['created_at']).compareTo(clean(b['created_at']));
+    return byCreated!=0?byCreated:(a['id'] as int).compareTo(b['id'] as int);
+  });
+  final counts=<String,int>{};
+  final numbers=<int,int>{};
+  for(final row in rows){
+    final created=clean(row['created_at']);
+    final month=RegExp(r'^\\d{4}-\\d{2}').firstMatch(created)?.group(0)??'unknown';
+    final id=row['id'] as int;
+    final number=(counts[month]??0)+1;
+    counts[month]=number;
+    numbers[id]=number;
+  }
+  return numbers;
+}
+""",
+)
+replace(
+    "lib/report_export.dart",
+    "...reportFields.keys,...headerKeys,'status','id'",
+    "...reportFields.keys,...headerKeys,'status','id','activity_number'",
+)
+replace(
+    "lib/report_pages.dart",
+    """      final ids=<int>[];
+      if(onlyId!=null){ids.add(onlyId);}
+      else{
+        stage='BATCH-LIST';
+        final available=await widget.repo.list();
+        if(!mounted)return;
+        if(available.isEmpty){message(context,'لا توجد تقارير متاحة للتصدير');return;}
+""",
+    """      final ids=<int>[];
+      stage='BATCH-LIST';
+      final available=await widget.repo.list();
+      if(!mounted)return;
+      if(available.isEmpty){message(context,'لا توجد تقارير متاحة للتصدير');return;}
+      final activityNumbers=monthlyActivityNumbers(available);
+      if(onlyId!=null){ids.add(onlyId);}
+      else{
+""",
+)
+replace("lib/report_pages.dart", "        ids.addAll(answer);", "        ids.addAll(orderedReportIds(available,answer));")
+replace(
+    "lib/report_pages.dart",
+    "      for(final id in ids){stage='BATCH-LOAD-$id';data.add(await widget.repo.load(id));}",
+    "      for(final id in ids){stage='BATCH-LOAD-$id';final report=await widget.repo.load(id);report.values['activity_number']=activityNumbers[id]??1;data.add(report);}",
+)
+replace(
+    "lib/report_docx.dart",
+    "_p('التقرير الفني — '+(i+1).toString()+(r.id==null?'':' • رقم السجل: '+r.id.toString()),bold:true,size:26,align:'center')",
+    "_p('النشاط: '+(v['activity_number']??(i+1)).toString(),bold:true,size:26,align:'center')",
+)
+replace(
+    "lib/report_docx.dart",
+    "_cell(_p('النشاط:',bold:true,align:'center'),10000,green:true,span:5)",
+    "_cell(_p('النشاط: '+(v['activity_number']??(i+1)).toString(),bold:true,align:'center'),10000,green:true,span:5)",
+)
+replace(
+    "assets/report_template.html",
+    "f.append(el('div','title','التقرير الفني — متابعة'))",
+    "f.append(el('div','title','النشاط: '+str(v.activity_number||'')+' — متابعة'))",
+)
+replace(
+    "assets/report_template.html",
+    "cell(a,'th','النشاط:',5)",
+    "cell(a,'th','النشاط: '+str(v.activity_number||''),5)",
+)
+replace(
+    "test/batch_export_test.dart",
+    "  test('two independent reports in one editable DOCX and PDF payload',()async{",
+    """  test('activity exports sort by creation time and restart numbering each month', () {
+    final rows=<Map<String,Object?>>[
+      {'id':30,'created_at':'2027-01-02 08:00:00'},
+      {'id':20,'created_at':'2026-12-02 08:00:00'},
+      {'id':10,'created_at':'2026-12-01 08:00:00'},
+      {'id':40,'created_at':'2027-01-01 08:00:00'},
+    ];
+    expect(orderedReportIds(rows,[30,20,10,40]),[10,20,40,30]);
+    expect(monthlyActivityNumbers(rows),{10:1,20:2,40:1,30:2});
+  });
+  test('two independent reports in one editable DOCX and PDF payload',()async{""",
+)
+replace(
+    "test/batch_export_test.dart",
+    "ReportData({'id':47,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01','right_logo':png,'left_logo':png,beneficiaryColumn:encodeBeneficiaries({1:'مزارع اختبار'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),\n      ReportData({'id':12,'description':'نشاط ثان','status':'approved','activity_date':'2026-12-02','right_logo':png,'left_logo':png},[]),",
+    "ReportData({'id':47,'activity_number':1,'description':'نشاط أول','status':'approved','activity_date':'2026-12-01','right_logo':png,'left_logo':png,beneficiaryColumn:encodeBeneficiaries({1:'مزارع اختبار'})},[ReportAttachment('qa.png',png,caption:'صورة أولى')]),\n      ReportData({'id':12,'activity_number':2,'description':'نشاط ثان','status':'approved','activity_date':'2026-12-02','right_logo':png,'left_logo':png},[]),",
+)
+replace("test/batch_export_test.dart", "contains('التقرير الفني — 1')", "contains('النشاط: 1')")
+replace("test/batch_export_test.dart", "contains('التقرير الفني — 2')", "contains('النشاط: 2')")
+replace(
+    "test/batch_export_test.dart",
+    "    expect(html,contains('dir=\"rtl\"'));",
+    "    expect(html,contains('dir=\"rtl\"'));\n    expect(html,contains('النشاط: 1'));\n    expect(html,contains('النشاط: 2'));",
+)
+
+print("Applied oldest-first activity ordering and monthly activity numbering to PDF and DOCX exports.")
