@@ -111,6 +111,41 @@ def batch_case(page, folder):
     return dict(count='batch-3', mode='multi', pages=pages)
 
 
+def single_report_activity_number_case(page, folder):
+    # The single-report PDF action must preserve the activity's real monthly
+    # sequence number instead of using the one-item payload index (always 1).
+    vals = dict(
+        id=10,
+        activity_number=10,
+        status='approved',
+        activity_date='2026-12-20',
+        governorate='تعز',
+        district='التعزية',
+        description='اختبار تصدير نشاط مفرد رقمه العاشر',
+        indicator='اختبار',
+        unit='هكتار',
+        achieved=10,
+    )
+    html = folder / 'single-report-activity-10.html'
+    html.write_text(
+        TEMPLATE.replace('__BENEFICIARY_NAMES__', '[]').replace(
+            '__REPORT_JSON__', json.dumps({'values': vals, 'images': []}, ensure_ascii=False)
+        ),
+        encoding='utf-8',
+    )
+    page.goto(html.as_uri(), wait_until='load')
+    wait_for_report_ready(page, 20000)
+    assert page.locator('.page').count() == 1
+    page_text = page.locator('.page').first.inner_text()
+    assert page_text.count('النشاط: 10') == 1, page_text
+    assert 'النشاط: 1' not in page_text, page_text
+    out = OUT / 'report-single-activity-10.pdf'
+    page.pdf(path=str(out), prefer_css_page_size=True, print_background=True)
+    pdf_text = ''.join(p.extract_text() or '' for p in PdfReader(str(out)).pages)
+    assert '10' in pdf_text and 'النشاط' in pdf_text, pdf_text
+    return dict(count='single-activity-10', mode='single', pages=1)
+
+
 def populated_reports_case(page, folder):
     role_text = 'يتابع الفريق تنفيذ النشاط الزراعي وينسق العمل الميداني مع المستفيدين بصورة منتظمة'
     reports = []
@@ -195,6 +230,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     results.append(batch_case(page,Path(tmp)))
     results.append(large_batch_case(page,Path(tmp)))
     results.append(populated_reports_case(page,Path(tmp)))
+    results.append(single_report_activity_number_case(page,Path(tmp)))
     browser.close()
     (OUT/'report_layout_tests.json').write_text(json.dumps(results,indent=2))
     print(f'{len(results)} Chromium print layout cases passed.')
