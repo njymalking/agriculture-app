@@ -104,7 +104,7 @@ template_source = template_path.read_text(encoding="utf-8")
 
 if "v.activity_number" not in template_source:
     title_pattern = re.compile(
-        r"f\\.append\\(el\\('div','title','[^']*'\\)\\)"
+        r"f\.append\(el\('div','title','[^']*'\)\)"
     )
     title_matches = list(title_pattern.finditer(template_source))
     if len(title_matches) != 1:
@@ -118,8 +118,8 @@ if "v.activity_number" not in template_source:
         count=1,
     )
 
-if "activity_number" not in template_source:
-    table_pattern = re.compile(r"cell\\(a,'th','[^']*',5\\)")
+if "cell(a,'th','النشاط: '+String(v.activity_number||''),5)" not in template_source:
+    table_pattern = re.compile(r"cell\(a,'th','[^']*',5\)")
     table_matches = list(table_pattern.finditer(template_source))
     if len(table_matches) != 1:
         raise SystemExit(
