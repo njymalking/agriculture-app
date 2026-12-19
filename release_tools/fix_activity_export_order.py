@@ -87,32 +87,27 @@ replace(
     "      for(final id in ids){stage='BATCH-LOAD-$id';final report=await widget.repo.load(id);report.values['activity_number']=activityNumbers[id]??1;data.add(report);}",
 )
 
-# The ordinary single-report PDF path loads one ReportData object from the
-# repository. Patch that data immediately after the load; do not assume the
-# name of the downstream PDF preview function.
+# The ordinary single-report PDF path loads and previews the report inline.
+# Load it once, calculate its month-wide ordinal from all saved reports, then
+# pass the numbered ReportData to the existing PDF preview implementation.
 preview_source = (root / "lib/report_pages.dart").read_text(encoding="utf-8")
-report_load_pattern = re.compile(
-    r"(final\\s+(\\w+)\\s*=\\s*await\\s+widget\\.repo\\.load\\(id\\)\\s*;)"
+preview_call_pattern = re.compile(
+    r"await\\s+previewReport\\(\\s*await\\s+widget\\.repo\\.load\\(id\\)\\s*\\);"
 )
-print("=== REPORT_PAGES PREVIEW DIAGNOSTICS ===")
-for _line_no, _line in enumerate(preview_source.splitlines(), 1):
-    if "preview" in _line.lower() or "repo.load" in _line or "load(" in _line or "Future<void>" in _line:
-        print(f"{_line_no}: {_line}")
-report_load_matches = list(report_load_pattern.finditer(preview_source))
-if len(report_load_matches) != 1:
+preview_call_matches = list(preview_call_pattern.finditer(preview_source))
+if len(preview_call_matches) != 1:
     raise SystemExit(
-        "lib/report_pages.dart: expected one assigned single-report load, "
-        f"found {len(report_load_matches)}"
+        "lib/report_pages.dart: expected one inline single-report PDF load/preview call, "
+        f"found {len(preview_call_matches)}"
     )
-report_load_match = report_load_matches[0]
-report_var = report_load_match.group(2)
-preview_injection = (
-    "\\n      final _activityRows=await widget.repo.list();"
-    "\\n      final _activityNumbers=monthlyActivityNumbers(_activityRows);"
-    "\\n      " + report_var + ".values['activity_number']=_activityNumbers[id]??1;"
+preview_replacement = (
+    "final report=await widget.repo.load(id);\\n"
+    "      final activityRows=await widget.repo.list();\\n"
+    "      final activityNumbers=monthlyActivityNumbers(activityRows);\\n"
+    "      report.values['activity_number']=activityNumbers[id]??1;\\n"
+    "      await previewReport(report);"
 )
-insert_at = report_load_match.end(1)
-preview_source = preview_source[:insert_at] + preview_injection + preview_source[insert_at:]
+preview_source = preview_call_pattern.sub(preview_replacement, preview_source, count=1)
 (root / "lib/report_pages.dart").write_text(preview_source, encoding="utf-8")
 replace(
     "lib/report_docx.dart",
