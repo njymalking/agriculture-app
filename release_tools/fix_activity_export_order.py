@@ -107,7 +107,7 @@ template_source = template_path.read_text(encoding="utf-8")
 report_title_pattern = re.compile(
     r"const v=p\.values\|\|\{\}, images=p\.images\|\|\[\], "
     r"textExtras=\[\], captionExtras=\[\];const reportTitle='[^']*'.*?;"
-    r"textExtras=\\[\\], captionExtras=\\[\\];const reportTitle='[^']*'.*?;"
+    r"textExtras=\[\], captionExtras=\[\];const reportTitle=.*?;"
 )
 report_title_matches = list(report_title_pattern.finditer(template_source))
 
