@@ -76,10 +76,6 @@ jobs:
           mkdir source
           unzip -q "$archive" -d source
 
-      - name: Apply activity creation order and monthly numbering
-        run: |
-          set -euo pipefail
-          python3 release_tools/fix_activity_export_order.py
 
       - name: Upgrade backup and restore
         run: |
@@ -643,6 +639,11 @@ jobs:
 
       - name: Apply v1.0.5 RTL, print UX, dark theme, and error boundary fixes
         run: python3 release_tools/apply_v105_fixes.py
+
+      - name: Apply activity creation order and monthly numbering
+        run: |
+          set -euo pipefail
+          python3 release_tools/fix_activity_export_order.py
 
       - name: Verify schema contract, SQLite backup, and local-timezone statistics
         run: |
