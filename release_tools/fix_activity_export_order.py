@@ -90,11 +90,6 @@ replace(
     "_p('التقرير الفني — '+(i+1).toString()+(r.id==null?'':' • رقم السجل: '+r.id.toString()),bold:true,size:26,align:'center')",
     "_p('النشاط: '+(v['activity_number']??(i+1)).toString(),bold:true,size:26,align:'center')",
 )
-replace(
-    "lib/report_docx.dart",
-    "_cell(_p('النشاط:',bold:true,align:'center'),10000,green:true,span:5)",
-    "_cell(_p('النشاط: '+(v['activity_number']??(i+1)).toString(),bold:true,align:'center'),10000,green:true,span:5)",
-)
 # apply_v105_fixes.py runs before this script. It changes the PDF page
 # title from an inline literal to the reportTitle variable and also injects
 # reportNumber. Patch that actual post-v1.0.5 structure first; retain a
@@ -140,23 +135,24 @@ elif "const reportTitle='النشاط: '" not in template_source:
         count=1,
     )
 
-# Keep the PDF table heading aligned with the title on every report.
-table_title = "cell(a,'th','النشاط: '+String(v.activity_number||reportNumber||''),5)"
-if table_title not in template_source:
-    table_pattern = re.compile(r"cell\(a,'th','[^']*',5\)")
-    table_matches = list(table_pattern.finditer(template_source))
-    if len(table_matches) != 1:
-        raise SystemExit(
-            "assets/report_template.html: expected exactly one supported activity "
-            f"table heading, found {len(table_matches)}"
-        )
-    template_source = table_pattern.sub(table_title, template_source, count=1)
+# The activity title already appears in the report's repeating header.
+# Remove the redundant full-width table row so it is shown only once.
+table_row_pattern = re.compile(
+    r"let a=r\\(\\);cell\\(a,'th','[^']*',5\\);a=r\\(\\);for"
+)
+table_row_matches = list(table_row_pattern.finditer(template_source))
+if len(table_row_matches) != 1:
+    raise SystemExit(
+        "assets/report_template.html: expected exactly one duplicate activity "
+        f"title row, found {len(table_row_matches)}"
+    )
+template_source = table_row_pattern.sub("let a=r();for", template_source, count=1)
 
 if "reportTitle='النشاط: '" in template_source:
     assert "String(v.activity_number||reportNumber||'')" in template_source
 else:
     assert "النشاط: '+String(v.activity_number||'')" in template_source
-assert table_title in template_source
+assert not re.search(r"cell\\(a,'th','النشاط:[^']*',5\\)", template_source)
 template_path.write_text(template_source, encoding="utf-8")
 assert "النشاط:" in template_source
 
