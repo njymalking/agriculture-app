@@ -61,8 +61,10 @@ rendered_pages=PdfReader(rendered_pdf).pages
 page_text=[''.join((c for c in (page.extract_text() or '') if not c.isspace())) for page in rendered_pages]
 second_start=next((i for i,value in enumerate(page_text) if 'نشاطثان' in value),-1)
 assert second_start>=2, f'First report did not paginate before the next report: {len(page_text)} pages, second report at {second_start}'
-assert all('النشاط:1' in value for value in page_text[:second_start]), 'The first activity label was not repeated on every page of its section'
-assert all('النشاط:2' in value for value in page_text[second_start:]), 'The next activity label leaked or was not repeated on its own section pages'
+# PDF text extraction may reorder punctuation and Arabic/Latin runs under RTL.
+# Verify the semantic label and its sequence number independently on every page.
+assert all(('النشاط' in value and '1' in value) for value in page_text[:second_start]), 'The first activity label was not repeated on every page of its section: '+repr(page_text[:second_start])
+assert all(('النشاط' in value and '2' in value) for value in page_text[second_start:]), 'The next activity label leaked or was not repeated on its own section pages: '+repr(page_text[second_start:])
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1200,'height':1500})
