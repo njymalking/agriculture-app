@@ -90,7 +90,7 @@ replace(
 # Give that path the same month-based activity number before serializing the
 # one-report payload; otherwise the PDF template falls back to reportNumber=1.
 preview_pattern = re.compile(
-    r"(Future<void> preview\\(int id\\) async \\{.*?)(await previewReport\\((\\w+)\\);)",
+    r"(Future<void> preview\(int id\) async \{.*?)(await previewReport\((\w+)\);)",
     re.S,
 )
 preview_matches = list(preview_pattern.finditer((root / "lib/report_pages.dart").read_text(encoding="utf-8")))
