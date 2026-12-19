@@ -76,6 +76,11 @@ jobs:
           mkdir source
           unzip -q "$archive" -d source
 
+      - name: Apply activity creation order and monthly numbering
+        run: |
+          set -euo pipefail
+          python3 release_tools/fix_activity_export_order.py
+
       - name: Upgrade backup and restore
         run: |
           python3 - <<'PY'
