@@ -92,7 +92,7 @@ replace(
 # pass the numbered ReportData to the existing PDF preview implementation.
 preview_source = (root / "lib/report_pages.dart").read_text(encoding="utf-8")
 preview_call_pattern = re.compile(
-    r"await\\s+previewReport\\(\\s*await\\s+widget\\.repo\\.load\\(id\\)\\s*\\);"
+    r"await\s+previewReport\(\s*await\s+widget\.repo\.load\(id\)\s*\);"
 )
 preview_call_matches = list(preview_call_pattern.finditer(preview_source))
 if len(preview_call_matches) != 1:
@@ -101,10 +101,10 @@ if len(preview_call_matches) != 1:
         f"found {len(preview_call_matches)}"
     )
 preview_replacement = (
-    "final report=await widget.repo.load(id);\\n"
-    "      final activityRows=await widget.repo.list();\\n"
-    "      final activityNumbers=monthlyActivityNumbers(activityRows);\\n"
-    "      report.values['activity_number']=activityNumbers[id]??1;\\n"
+    "final report=await widget.repo.load(id);\n"
+    "      final activityRows=await widget.repo.list();\n"
+    "      final activityNumbers=monthlyActivityNumbers(activityRows);\n"
+    "      report.values['activity_number']=activityNumbers[id]??1;\n"
     "      await previewReport(report);"
 )
 preview_source = preview_call_pattern.sub(preview_replacement, preview_source, count=1)

@@ -1,6 +1,7 @@
 """Chromium print-layout regression tests using only synthetic data."""
 import base64
 import json
+import re
 import shutil
 import struct
 import tempfile
@@ -138,7 +139,7 @@ def single_report_activity_number_case(page, folder):
     assert page.locator('.page').count() == 1
     page_text = page.locator('.page').first.inner_text()
     assert page_text.count('النشاط: 10') == 1, page_text
-    assert 'النشاط: 1' not in page_text, page_text
+    assert not re.search(r'النشاط:\s*1(?!\d)', page_text), page_text
     out = OUT / 'report-single-activity-10.pdf'
     page.pdf(path=str(out), prefer_css_page_size=True, print_background=True)
     pdf_text = ''.join(p.extract_text() or '' for p in PdfReader(str(out)).pages)
