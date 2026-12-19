@@ -158,8 +158,8 @@ def populated_reports_case(page, folder):
     second_text = page.locator('.page').nth(1).inner_text()
     assert 'بسم الله الرحمن الرحيم' in first_text
     assert 'بسم الله الرحمن الرحيم' in second_text
-    assert 'النشاط: 2' in first_text and 'رقم السجل:' not in first_text
-    assert 'النشاط: 1' in second_text and 'رقم السجل:' not in second_text
+    assert first_text.count('النشاط: 2') == 1 and 'رقم السجل:' not in first_text
+    assert second_text.count('النشاط: 1') == 1 and 'رقم السجل:' not in second_text
     assert role_text in first_text and role_text in second_text
     out = OUT / 'report-populated-multi.pdf'
     page.pdf(path=str(out), prefer_css_page_size=True, print_background=True)
