@@ -9,7 +9,7 @@ const _decl='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const _w='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const _r='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const _pkg='http://schemas.openxmlformats.org/package/2006/relationships';
-String _p(Object? value,{bool bold=false,int size=22,String align='right'}){
+String _p(Object? value,{bool bold=false,int size=22,String align='start'}){
   final parts=(value?.toString()??'').split('\n');
   return '<w:p><w:pPr><w:bidi/><w:spacing w:after="40" w:before="40"/><w:jc w:val="'+align+'"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:rtl/><w:lang w:val="ar-SA" w:bidi="ar-SA"/><w:sz w:val="'+size.toString()+'"/><w:szCs w:val="'+size.toString()+'"/>'+(bold?'<w:b/><w:bCs/>':'')+'</w:rPr>'+parts.map((t)=>'<w:t xml:space="preserve">'+xmlText(t)+'</w:t>').join('<w:br/>')+'</w:r></w:p>';
 }
@@ -82,7 +82,6 @@ Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
     final dates=[v['display_hijri_date'],v['activity_date']].where((x)=>x!=null&&x.toString().isNotEmpty).join('\n');
     final place=[v['isolation'],v['village']].where((x)=>x!=null&&x.toString().isNotEmpty).join(' / ');
     body.write(_table(widths,[
-      _row([_cell(_p('النشاط:',bold:true,align:'center'),10000,green:true,span:5)]),
       headers(['التاريخ','المحافظة','المديرية','العزلة / قرية','وصف النشاط'],widths),
       _row([for(final e in [dates,v['governorate'],v['district'],place].asMap().entries)_cell(_p(e.value),widths[e.key]),_cell(_p(v['description']),3400,merge:'restart')]),
       _row([for(final e in ['المؤشر','وحدة القياس','المنجز','منفذ النشاط'].asMap().entries)_cell(_p(e.value,bold:true,align:'center',size:20),widths[e.key],green:true),_cell(_p(''),3400,merge:'continue')]),
@@ -114,7 +113,7 @@ Future<Map<String,Uint8List>> reportDocxParts(List<ReportData> reports)async{
   }
   add('word/document.xml',_decl+'<w:document xmlns:w="'+_w+'" xmlns:r="'+_r+'" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>'+body.toString()+finalSection+'</w:body></w:document>');
   add('[Content_Types].xml',_decl+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'+headerOverrides.join()+'</Types>');
-  add('word/styles.xml',_decl+'<w:styles xmlns:w="'+_w+'"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:rtl/><w:lang w:val="ar-SA" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:bidi/><w:jc w:val="right"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:pPr><w:bidi/><w:jc w:val="right"/></w:pPr><w:rPr><w:rtl/><w:lang w:val="ar-SA" w:bidi="ar-SA"/></w:rPr></w:style></w:styles>');
+  add('word/styles.xml',_decl+'<w:styles xmlns:w="'+_w+'"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:rtl/><w:lang w:val="ar-SA" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:bidi/><w:jc w:val="start"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:pPr><w:bidi/><w:jc w:val="start"/></w:pPr><w:rPr><w:rtl/><w:lang w:val="ar-SA" w:bidi="ar-SA"/></w:rPr></w:style></w:styles>');
   add('_rels/.rels',_decl+'<Relationships xmlns="'+_pkg+'"><Relationship Id="rId1" Type="'+_r+'/officeDocument" Target="word/document.xml"/></Relationships>');
   add('word/_rels/document.xml.rels',_decl+'<Relationships xmlns="'+_pkg+'"><Relationship Id="rIdStyles" Type="'+_r+'/styles" Target="styles.xml"/>'+relationships.join()+'</Relationships>');
   return files;
