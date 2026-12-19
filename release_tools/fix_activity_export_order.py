@@ -95,16 +95,46 @@ replace(
     "_cell(_p('النشاط:',bold:true,align:'center'),10000,green:true,span:5)",
     "_cell(_p('النشاط: '+(v['activity_number']??(i+1)).toString(),bold:true,align:'center'),10000,green:true,span:5)",
 )
-replace(
-    "assets/report_template.html",
-    "f.append(el('div','title','التقرير الفني — متابعة'))",
-    "f.append(el('div','title','النشاط: '+str(v.activity_number||'')+' — متابعة'))",
-)
-replace(
-    "assets/report_template.html",
-    "cell(a,'th','النشاط:',5)",
-    "cell(a,'th','النشاط: '+str(v.activity_number||''),5)",
-)
+# The template is minified and its static title text has changed between
+# source revisions. Match the semantic DOM call, not one historical phrase.
+import re
+
+template_path = root / "assets/report_template.html"
+template_source = template_path.read_text(encoding="utf-8")
+
+if "v.activity_number" not in template_source:
+    title_pattern = re.compile(
+        r"f\\.append\\(el\\('div','title','[^']*'\\)\\)"
+    )
+    title_matches = list(title_pattern.finditer(template_source))
+    if len(title_matches) != 1:
+        raise SystemExit(
+            "assets/report_template.html: expected exactly one static page title "
+            f"DOM call, found {len(title_matches)}"
+        )
+    template_source = title_pattern.sub(
+        "f.append(el('div','title','النشاط: '+String(v.activity_number||'')+' — متابعة'))",
+        template_source,
+        count=1,
+    )
+
+if "activity_number" not in template_source:
+    table_pattern = re.compile(r"cell\\(a,'th','[^']*',5\\)")
+    table_matches = list(table_pattern.finditer(template_source))
+    if len(table_matches) != 1:
+        raise SystemExit(
+            "assets/report_template.html: expected exactly one activity table heading, "
+            f"found {len(table_matches)}"
+        )
+    template_source = table_pattern.sub(
+        "cell(a,'th','النشاط: '+String(v.activity_number||''),5)",
+        template_source,
+        count=1,
+    )
+
+template_path.write_text(template_source, encoding="utf-8")
+assert "النشاط: '+String(v.activity_number||'')" in template_source
+
 replace(
     "test/batch_export_test.dart",
     "  test('two independent reports in one editable DOCX and PDF payload',()async{",
