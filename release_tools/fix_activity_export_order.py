@@ -94,6 +94,10 @@ preview_source = (root / "lib/report_pages.dart").read_text(encoding="utf-8")
 report_load_pattern = re.compile(
     r"(final\\s+(\\w+)\\s*=\\s*await\\s+widget\\.repo\\.load\\(id\\)\\s*;)"
 )
+print("=== REPORT_PAGES PREVIEW DIAGNOSTICS ===")
+for _line_no, _line in enumerate(preview_source.splitlines(), 1):
+    if "preview" in _line.lower() or "repo.load" in _line or "load(" in _line or "Future<void>" in _line:
+        print(f"{_line_no}: {_line}")
 report_load_matches = list(report_load_pattern.finditer(preview_source))
 if len(report_load_matches) != 1:
     raise SystemExit(
