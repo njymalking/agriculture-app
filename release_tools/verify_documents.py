@@ -11,8 +11,11 @@ with ZipFile(out/'batch_sample.docx','w',ZIP_DEFLATED) as z:
 doc=Document(out/'batch_sample.docx')
 assert len(doc.inline_shapes)==1
 assert len(doc.tables)>=3
-assert 'نشاط أول' in doc.tables[0].rows[2].cells[4].text
-assert 'نشاط ثان' in doc.tables[-1].rows[2].cells[4].text
+assert not any(cell.text.strip().startswith('النشاط:') for table in doc.tables for row in table.rows for cell in row.cells), 'Duplicate activity title remains in a DOCX table'
+assert doc.element.xpath('.//w:pPr/w:jc[@w:val="start"]'), 'DOCX Arabic paragraphs are not start-aligned for RTL'
+assert len(doc.element.xpath('.//w:pPr/w:bidi'))>=10, 'DOCX paragraphs are missing RTL direction properties'
+assert 'نشاط أول' in doc.tables[0].rows[1].cells[4].text
+assert 'نشاط ثان' in doc.tables[-1].rows[1].cells[4].text
 assert any('مزارع اختبار' in p.text for p in doc.paragraphs)
 assert len(doc.sections)==2
 header_refs=doc.element.xpath('.//w:sectPr/w:headerReference')
