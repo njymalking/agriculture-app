@@ -83,8 +83,8 @@ with sync_playwright() as p:
     assert page.locator('table.body').count()==2
     assert page.locator('html').get_attribute('dir')=='rtl'
     assert page.locator('td.rtl-text').count()>=14
-    first_report_text=page.locator('.page').nth(0).inner_text()
-    second_report_text=page.locator('.page').nth(1).inner_text()
+    first_report_text=page.locator('table.body').nth(0).evaluate("e=>e.closest('.page').innerText")
+    second_report_text=page.locator('table.body').nth(1).evaluate("e=>e.closest('.page').innerText")
     assert first_report_text.count('النشاط: 1')==1, 'First activity title must appear exactly once in its page header'
     assert second_report_text.count('النشاط: 2')==1, 'Second activity title must appear exactly once in its page header'
     assert all('النشاط:' not in table.inner_text() for table in page.locator('table.body').all()), 'Activity title must not be duplicated inside report tables'
