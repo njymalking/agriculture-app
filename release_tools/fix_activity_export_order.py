@@ -87,32 +87,28 @@ replace(
     "      for(final id in ids){stage='BATCH-LOAD-$id';final report=await widget.repo.load(id);report.values['activity_number']=activityNumbers[id]??1;data.add(report);}",
 )
 
-# The single-report preview callback has changed names across source snapshots.
-# Match the actual call site rather than requiring one specific method name.
-preview_pattern = re.compile(
-    r"(.*?)(await\\s+previewReport\\((\\w+)\\)\\s*;)",
-    re.S,
-)
+# The ordinary single-report PDF path loads one ReportData object from the
+# repository. Patch that data immediately after the load; do not assume the
+# name of the downstream PDF preview function.
 preview_source = (root / "lib/report_pages.dart").read_text(encoding="utf-8")
-preview_matches = list(preview_pattern.finditer(preview_source))
-if len(preview_matches) != 1:
+report_load_pattern = re.compile(
+    r"(final\\s+(\\w+)\\s*=\\s*await\\s+widget\\.repo\\.load\\(id\\)\\s*;)"
+)
+report_load_matches = list(report_load_pattern.finditer(preview_source))
+if len(report_load_matches) != 1:
     raise SystemExit(
-        "lib/report_pages.dart: expected exactly one previewReport call, "
-        f"found {len(preview_matches)}"
+        "lib/report_pages.dart: expected one assigned single-report load, "
+        f"found {len(report_load_matches)}"
     )
-preview_match = preview_matches[0]
-report_var = preview_match.group(3)
+report_load_match = report_load_matches[0]
+report_var = report_load_match.group(2)
 preview_injection = (
-    "final _activityRows=await widget.repo.list();"
-    "final _activityNumbers=monthlyActivityNumbers(_activityRows);"
-    + report_var + ".values['activity_number']=_activityNumbers[id]??1;"
+    "\\n      final _activityRows=await widget.repo.list();"
+    "\\n      final _activityNumbers=monthlyActivityNumbers(_activityRows);"
+    "\\n      " + report_var + ".values['activity_number']=_activityNumbers[id]??1;"
 )
-preview_source = (
-    preview_source[:preview_match.start(2)]
-    + preview_injection
-    + preview_match.group(2)
-    + preview_source[preview_match.end(2):]
-)
+insert_at = report_load_match.end(1)
+preview_source = preview_source[:insert_at] + preview_injection + preview_source[insert_at:]
 (root / "lib/report_pages.dart").write_text(preview_source, encoding="utf-8")
 replace(
     "lib/report_docx.dart",
