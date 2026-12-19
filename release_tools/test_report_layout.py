@@ -191,6 +191,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     results=[case(page,Path(tmp),n,m) for m in ('wide','mixed') for n in (0,1,2,3,4,5,6,7,8,24)]
     results.append(batch_case(page,Path(tmp)))
     results.append(large_batch_case(page,Path(tmp)))
+    results.append(populated_reports_case(page,Path(tmp)))
     browser.close()
     (OUT/'report_layout_tests.json').write_text(json.dumps(results,indent=2))
     print(f'{len(results)} Chromium print layout cases passed.')
