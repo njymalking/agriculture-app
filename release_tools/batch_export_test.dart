@@ -40,6 +40,8 @@ void main(){
     final doc=utf8.decode(parts['word/document.xml']!);
     expect(doc,contains('نشاط أول'));expect(doc,contains('نشاط ثان'));
     expect(doc,contains('مزارع اختبار'));expect(doc,contains('w:type w:val="nextPage"'));
+    expect(doc,isNot(contains('النشاط: 1'))); // The activity title belongs only to the repeating section header.
+    expect(doc,contains('<w:jc w:val="start"/>'));
     expect(parts.keys,contains('word/media/image1.png'));
     expect(parts.keys,contains('word/styles.xml'));
     expect(parts.keys,contains('word/header1.xml'));
